@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#0b1020" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="DailySlop" />
-  <title>DailySlop</title>
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230b1020'/%3E%3Crect x='14' y='14' width='152' height='152' rx='30' fill='%23131b31' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M52 90h76M42 70v40M138 70v40M60 62v56M120 62v56' stroke='%2338bdf8' stroke-width='10' stroke-linecap='round'/%3E%3Ccircle cx='90' cy='40' r='8' fill='%2322c55e'/%3E%3C/svg%3E" />
-  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22DailySlop%20PL%22%2C%22short_name%22%3A%22DailySlop%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b1020%22%2C%22theme_color%22%3A%22%230b1020%22%7D" />
+  <meta name="apple-mobile-web-app-title" content="Daily Slop" />
+  <title>Daily Slop</title>
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230b1020'/%3E%3Crect x='14' y='14' width='152' height='152' rx='30' fill='%23131b31' stroke='%2338bdf8' stroke-width='4'/%3E%3Ctext x='90' y='108' font-family='-apple-system,Arial,sans-serif' font-size='56' font-weight='800' fill='%2338bdf8' text-anchor='middle'%3EDS%3C/text%3E%3Ccircle cx='90' cy='42' r='8' fill='%2322c55e'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Daily%20Slop%22%2C%22short_name%22%3A%22Daily%20Slop%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b1020%22%2C%22theme_color%22%3A%22%230b1020%22%7D" />
+  <script src="https://unpkg.com/html5-qrcode" defer></script>
   <style>
     :root {
       --bg: #0b1020;
@@ -138,6 +139,16 @@
       flex: 1;
     }
 
+    .brand-pill {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: var(--accent);
+      text-transform: uppercase;
+      line-height: 1;
+      margin-bottom: 2px;
+    }
+
     .icon-btn {
       width: 38px;
       height: 38px;
@@ -167,14 +178,14 @@
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      padding: 4px 8px;
+      padding: 3px 8px;
       border-radius: 10px;
       min-width: 0;
       text-align: left;
     }
 
     .date-main {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       white-space: nowrap;
       overflow: hidden;
@@ -256,9 +267,8 @@
       gap: 4px;
     }
 
-    .segmented.three {
-      grid-template-columns: repeat(3, 1fr);
-    }
+    .segmented.three { grid-template-columns: repeat(3, 1fr); }
+    .segmented.four { grid-template-columns: repeat(4, 1fr); }
 
     .seg-btn {
       padding: 9px 6px;
@@ -395,6 +405,14 @@
 
     .badge-green { background: var(--green-soft); color: var(--green); }
     .badge-accent { background: var(--accent-soft); color: var(--accent); }
+    .badge-barcode {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.02em;
+      gap: 4px;
+    }
 
     .meal-entry {
       padding: 10px 14px;
@@ -412,6 +430,69 @@
     .entry-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .entry-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .entry-kcal { font-size: 13px; font-weight: 700; margin-right: 2px; white-space: nowrap; }
+
+    /* Barcode Scanner */
+    .scanner-reader-wrap {
+      position: relative;
+      width: 100%;
+      min-height: 220px;
+      background: #060913;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #barcode-reader {
+      width: 100%;
+      min-height: 220px;
+    }
+
+    #barcode-reader video {
+      width: 100% !important;
+      height: auto !important;
+      max-height: 300px;
+      object-fit: cover;
+      border-radius: 12px;
+      display: block;
+    }
+
+    #barcode-reader img {
+      display: none !important;
+    }
+
+    .warn-box {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .info-box {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #bae6fd;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .input-with-btn {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    .input-with-btn input {
+      flex: 1;
+      min-width: 0;
+    }
 
     /* Empty States */
     .empty-state {
@@ -465,11 +546,7 @@
       flex-shrink: 0;
     }
 
-    .template-tile-text {
-      min-width: 0;
-      flex: 1;
-    }
-
+    .template-tile-text { min-width: 0; flex: 1; }
     .template-tile-name {
       font-size: 14px;
       font-weight: 700;
@@ -477,11 +554,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-
-    .template-tile-sub {
-      font-size: 11px;
-      color: var(--muted);
-    }
+    .template-tile-sub { font-size: 11px; color: var(--muted); }
 
     /* Workout Card */
     .workout-card {
@@ -533,7 +606,7 @@
       gap: 10px;
     }
 
-    /* Exercise Block inside Workout */
+    /* Exercise Block */
     .ex-block {
       background: var(--bg-2);
       border: 1px solid var(--border);
@@ -551,29 +624,10 @@
       gap: 8px;
     }
 
-    .ex-title-wrap {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .ex-title {
-      font-size: 15px;
-      font-weight: 700;
-      word-break: break-word;
-    }
-
-    .ex-last-hint {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 3px;
-    }
-
-    .ex-head-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      flex-shrink: 0;
-    }
+    .ex-title-wrap { min-width: 0; flex: 1; }
+    .ex-title { font-size: 15px; font-weight: 700; word-break: break-word; }
+    .ex-last-hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .ex-head-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
     .btn-del-ex {
       display: inline-flex;
@@ -676,9 +730,7 @@
     }
 
     /* Calendar */
-    .cal-container {
-      padding: 10px 6px;
-    }
+    .cal-container { padding: 10px 6px; }
 
     .cal-head {
       display: flex;
@@ -731,10 +783,7 @@
       pointer-events: none;
     }
 
-    .cal-cell.today {
-      border-color: rgba(56, 189, 248, 0.75);
-    }
-
+    .cal-cell.today { border-color: rgba(56, 189, 248, 0.75); }
     .cal-cell.selected {
       background: var(--card-2);
       border-color: var(--accent);
@@ -755,9 +804,7 @@
       color: var(--text);
     }
 
-    .cal-cell.today .cal-day-num {
-      color: var(--accent);
-    }
+    .cal-cell.today .cal-day-num { color: var(--accent); }
 
     .cal-diet-dot {
       width: 6px;
@@ -787,12 +834,7 @@
       text-overflow: ellipsis;
     }
 
-    .cal-more {
-      font-size: 9px;
-      font-weight: 700;
-      color: var(--muted);
-      padding-left: 2px;
-    }
+    .cal-more { font-size: 9px; font-weight: 700; color: var(--muted); padding-left: 2px; }
 
     .cal-kcal {
       margin-top: auto;
@@ -830,19 +872,9 @@
       gap: 10px;
     }
 
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
+    .field { display: flex; flex-direction: column; gap: 4px; }
     .field.full { grid-column: 1 / -1; }
-
-    .field label {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-    }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
 
     .checkbox-row {
       display: flex;
@@ -1006,25 +1038,9 @@
       gap: 10px;
     }
 
-    .sheet-title {
-      font-size: 17px;
-      font-weight: 800;
-      margin: 0;
-    }
-
-    .confirm-msg {
-      font-size: 14px;
-      color: var(--muted);
-      line-height: 1.45;
-      margin: 0;
-    }
-
-    .confirm-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 4px;
-    }
+    .sheet-title { font-size: 17px; font-weight: 800; margin: 0; }
+    .confirm-msg { font-size: 14px; color: var(--muted); line-height: 1.45; margin: 0; }
+    .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
 
     /* Toast */
     .toast {
@@ -1048,27 +1064,9 @@
       text-align: center;
     }
 
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-    .info-box {
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      color: #bae6fd;
-      border-radius: 12px;
-      padding: 11px 12px;
-      font-size: 13px;
-      line-height: 1.45;
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
-
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .stat-tile {
       background: var(--bg-2);
       border: 1px solid var(--border);
@@ -1076,9 +1074,15 @@
       padding: 10px;
       text-align: center;
     }
-
     .stat-val { font-size: 20px; font-weight: 800; color: var(--accent); }
     .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .app-footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--dim);
+      padding: 6px 0 4px;
+    }
 
     .hidden { display: none !important; }
   </style>
@@ -1093,6 +1097,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
         <button class="date-label-btn" data-action="go-tab" data-tab="calendar" aria-label="Otwórz kalendarz">
+          <span class="brand-pill">Daily Slop</span>
           <span class="date-main" id="headerDateMain">Dziś</span>
           <span class="date-sub" id="headerDateSub"></span>
         </button>
@@ -1123,7 +1128,7 @@
     <section id="tab-workout" class="tab-view">
       <div class="segmented" role="tablist">
         <button class="seg-btn active" data-action="set-workout-sub" data-sub="log">Dziennik</button>
-        <button class="seg-btn" data-action="set-workout-sub" data-sub="exercises">Baza ćwiczeń</button>
+        <button class="seg-btn" data-action="set-workout-sub" data-sub="exercises">Baza</button>
       </div>
       <div id="workoutContent" style="display:flex;flex-direction:column;gap:12px;"></div>
     </section>
@@ -1137,6 +1142,8 @@
     <section id="tab-settings" class="tab-view">
       <div id="settingsContent" style="display:flex;flex-direction:column;gap:12px;"></div>
     </section>
+
+    <footer class="app-footer">Daily Slop • dane zapisywane wyłącznie lokalnie</footer>
   </main>
 
   <!-- Bottom Navigation -->
@@ -1195,12 +1202,13 @@
       'use strict';
 
       // ============================================================
-      // CONSTANTS & UTILITIES
+      // DAILY SLOP — CONSTANTS & UTILITIES
       // ============================================================
-      const DB_NAME = 'dailyslop_local_v2';
+      const APP_NAME = 'Daily Slop';
+      const DB_NAME = 'daily_slop_v2';
       const DB_VERSION = 1;
       const STORE_NAME = 'app_state';
-      const STATE_KEY = 'dailyslop_local_v2_state';
+      const STATE_KEY = 'daily_slop_v2_state';
 
       const PALETTE = [
         '#38bdf8', '#22c55e', '#f59e0b', '#ec4899',
@@ -1227,7 +1235,16 @@
       ];
 
       function uid(prefix = 'id') {
+        try {
+          if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return `${prefix}_${window.crypto.randomUUID()}`;
+          }
+        } catch (_) {}
         return String(`${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+      }
+
+      function normalizeBarcode(raw) {
+        return String(raw ?? '').replace(/\s+/g, '').trim();
       }
 
       function toDateKey(date) {
@@ -1309,6 +1326,7 @@
       // ============================================================
       function createEmptyState() {
         return {
+          app: APP_NAME,
           version: 2,
           goals: { kcal: 2200, protein: 150, carbs: 240, fat: 70 },
           foods: [],
@@ -1326,6 +1344,7 @@
         const foods = Array.isArray(raw.foods) ? raw.foods.map(f => ({
           id: String(f.id || uid('food')),
           name: String(f.name || ''),
+          barcode: normalizeBarcode(f.barcode || ''),
           baseGrams: Math.max(1, parseNum(f.baseGrams, 100)),
           kcal: Math.max(0, parseNum(f.kcal, 0)),
           protein: Math.max(0, parseNum(f.protein, 0)),
@@ -1402,6 +1421,7 @@
         }
 
         return {
+          app: APP_NAME,
           version: 2,
           goals: {
             kcal: Math.max(100, parseNum(raw.goals && raw.goals.kcal, base.goals.kcal)),
@@ -1418,10 +1438,10 @@
       }
 
       // ============================================================
-      // STORAGE (IndexedDB + localStorage fallback)
+      // STORAGE (IndexedDB daily_slop_v2 + localStorage fallback)
       // ============================================================
       let db = null;
-      let storageLabel = 'IndexedDB';
+      let storageLabel = `IndexedDB (${DB_NAME})`;
 
       function openIDB() {
         return new Promise((resolve, reject) => {
@@ -1447,10 +1467,10 @@
             req.onsuccess = () => resolve(req.result);
             req.onerror = () => reject(req.error);
           });
-          storageLabel = 'IndexedDB (dailyslop_local_v2)';
+          storageLabel = `IndexedDB (${DB_NAME})`;
           if (saved) return normalizeState(saved);
         } catch (_) {
-          storageLabel = 'localStorage (fallback)';
+          storageLabel = `localStorage (${STATE_KEY})`;
           try {
             const raw = localStorage.getItem(STATE_KEY);
             if (raw) return normalizeState(JSON.parse(raw));
@@ -1473,7 +1493,7 @@
             return;
           }
         } catch (_) {
-          storageLabel = 'localStorage (fallback)';
+          storageLabel = `localStorage (${STATE_KEY})`;
         }
         try {
           localStorage.setItem(STATE_KEY, JSON.stringify(target));
@@ -1493,12 +1513,19 @@
       // ============================================================
       let state = createEmptyState();
       let selectedDate = toDateKey(new Date());
-      let activeTab = 'diet'; // 'diet' | 'workout' | 'calendar' | 'settings'
-      let dietSub = 'log'; // 'log' | 'foods'
-      let workoutSub = 'log'; // 'log' | 'exercises'
+      let activeTab = 'diet';
+      let dietSub = 'log';
+      let workoutSub = 'log';
       let calendarCursor = parseDateKey(selectedDate);
       let foodSearchQuery = '';
+      let foodFilterOnlyBarcode = false;
       let exerciseSearchQuery = '';
+
+      // Barcode scanner runtime state
+      let html5QrcodeInstance = null;
+      let isScannerRunning = false;
+      let isHandlingScan = false;
+      let activeScannerSessionId = 0;
 
       // ============================================================
       // UI HELPERS: TOAST, MODAL, CUSTOM CONFIRM
@@ -1525,6 +1552,7 @@
       }
 
       function closeModal() {
+        stopBarcodeScanner();
         modalBackdrop.classList.remove('open');
         modalBody.innerHTML = '';
         if (!confirmBackdrop.classList.contains('open')) {
@@ -1619,7 +1647,6 @@
       function findPreviousExerciseSets(exerciseId, beforeDateKey, excludeWorkoutId = null) {
         const idStr = String(exerciseId || '');
         if (!idStr) return null;
-
         const allDates = Object.keys(state.workoutLogs).sort((a, b) => b.localeCompare(a));
         const earlierDates = allDates.filter(d => d < beforeDateKey);
         const searchOrder = [...earlierDates, ...allDates.filter(d => d >= beforeDateKey)];
@@ -1693,10 +1720,19 @@
         const kcalPct = Math.min(100, (totals.kcal / kcalGoal) * 100);
         const rem = kcalGoal - totals.kcal;
         const over = rem < 0;
-
         const day = state.dietLogs[selectedDate] || {};
 
         let html = `
+          <div class="card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="min-width:0;">
+              <div style="font-weight:700;font-size:14px;">Szybkie skanowanie</div>
+              <div class="card-sub">Zeskanuj kod EAN z opakowania</div>
+            </div>
+            <button class="btn btn-sm btn-accent-soft" data-action="open-scanner-meal" data-meal-id="breakfast">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="10" y1="8" x2="10" y2="16"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
+              Skanuj kod
+            </button>
+          </div>
           <div class="card">
             <div class="kcal-row">
               <div>
@@ -1747,7 +1783,12 @@
                   </div>
                   <div class="card-sub">B ${fmtNum(mP)}g • W ${fmtNum(mC)}g • T ${fmtNum(mF)}g</div>
                 </div>
-                <button class="btn btn-sm btn-green-soft" data-action="open-add-meal" data-meal-id="${meal.id}">+ Dodaj</button>
+                <div style="display:flex;gap:6px;flex-shrink:0;">
+                  <button class="icon-btn sm" data-action="open-scanner-meal" data-meal-id="${meal.id}" aria-label="Skanuj kod do ${esc(meal.label)}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
+                  </button>
+                  <button class="btn btn-sm btn-green-soft" data-action="open-add-meal" data-meal-id="${meal.id}">+ Dodaj</button>
+                </div>
               </div>
               ${items.length === 0 ? `<div class="empty-inline">Brak wpisów w tym posiłku.</div>` : items.map(it => `
                 <div class="meal-entry">
@@ -1775,24 +1816,39 @@
 
       function renderFoodsBase(container) {
         const q = foodSearchQuery.trim().toLowerCase();
-        const filtered = state.foods.filter(f => f.name.toLowerCase().includes(q));
+        const filtered = state.foods.filter(f => {
+          if (foodFilterOnlyBarcode && !f.barcode) return false;
+          if (!q) return true;
+          return f.name.toLowerCase().includes(q) || (f.barcode && f.barcode.toLowerCase().includes(q));
+        });
 
         container.innerHTML = `
           <div style="display:flex;gap:8px;">
-            <input type="text" id="foodBaseSearch" placeholder="Szukaj w bazie posiłków..." value="${esc(foodSearchQuery)}" />
+            <input type="text" id="foodBaseSearch" placeholder="Szukaj po nazwie lub kodzie..." value="${esc(foodSearchQuery)}" />
+            <button class="btn btn-accent-soft" style="white-space:nowrap;padding:0 12px;" data-action="open-scanner-repo" aria-label="Skanuj kod">Skanuj</button>
             <button class="btn btn-green" style="white-space:nowrap;" data-action="open-food-editor">+ Nowy</button>
+          </div>
+          <div class="segmented" style="padding:3px;">
+            <button class="seg-btn ${!foodFilterOnlyBarcode ? 'active' : ''}" data-action="set-food-filter" data-filter="all">Wszystkie (${state.foods.length})</button>
+            <button class="seg-btn ${foodFilterOnlyBarcode ? 'active' : ''}" data-action="set-food-filter" data-filter="barcode">Tylko z kodem (${state.foods.filter(f => f.barcode).length})</button>
           </div>
           ${state.foods.length === 0 ? `
             <div class="card empty-state">
-              <div>Baza posiłków jest pusta. Dodaj swoje pierwsze produkty lub dania, aby szybko używać ich w dzienniku.</div>
-              <button class="btn btn-green" data-action="open-food-editor">+ Dodaj pierwszy produkt</button>
+              <div>Baza posiłków Daily Slop jest pusta. Dodaj swoje pierwsze produkty ręcznie lub zeskanuj kod kreskowy.</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+                <button class="btn btn-accent-soft" data-action="open-scanner-repo">Skanuj kod</button>
+                <button class="btn btn-green" data-action="open-food-editor">+ Dodaj produkt</button>
+              </div>
             </div>
           ` : filtered.length === 0 ? `
-            <div class="card empty-state">Brak produktów pasujących do wyszukiwania.</div>
+            <div class="card empty-state">Brak produktów pasujących do filtra / wyszukiwania.</div>
           ` : filtered.map(f => `
             <div class="card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
               <div style="min-width:0;flex:1;">
-                <div style="font-weight:700;font-size:15px;">${esc(f.name)}</div>
+                <div style="font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span>${esc(f.name)}</span>
+                  ${f.barcode ? `<span class="badge badge-barcode">EAN ${esc(f.barcode)}</span>` : ''}
+                </div>
                 <div class="card-sub">na ${fmtNum(f.baseGrams)}g: ${fmtInt(f.kcal)} kcal • B ${fmtNum(f.protein)} / W ${fmtNum(f.carbs)} / T ${fmtNum(f.fat)}</div>
               </div>
               <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -1815,7 +1871,7 @@
         });
         const container = document.getElementById('workoutContent');
         if (workoutSub === 'exercises') {
-          renderExercisesBase(container);
+          renderWorkoutBase(container);
           return;
         }
 
@@ -1827,7 +1883,7 @@
                 <h2 class="card-title">Dodaj trening na ten dzień</h2>
                 <div class="card-sub">Wybierz zapisany szablon albo utwórz nowy</div>
               </div>
-              <button class="btn btn-sm btn-secondary" data-action="open-manage-templates">Zarządzaj (${state.workoutTemplates.length})</button>
+              <button class="btn btn-sm btn-secondary" data-action="open-manage-templates">Szablony (${state.workoutTemplates.length})</button>
             </div>
             ${state.workoutTemplates.length > 0 ? `
               <label class="checkbox-row" style="margin-top:10px;">
@@ -1950,18 +2006,49 @@
         `;
       }
 
-      function renderExercisesBase(container) {
+      function renderWorkoutBase(container) {
         const q = exerciseSearchQuery.trim().toLowerCase();
         const filtered = state.exercises.filter(e => e.name.toLowerCase().includes(q) || (e.muscle || '').toLowerCase().includes(q));
 
         container.innerHTML = `
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <h2 class="card-title">Szablony treningów</h2>
+                <div class="card-sub">Gotowe zestawy ćwiczeń z kolorami do kalendarza</div>
+              </div>
+              <button class="btn btn-sm btn-accent-soft" data-action="open-template-editor">+ Nowy</button>
+            </div>
+            ${state.workoutTemplates.length === 0 ? `
+              <div class="card-sub">Brak szablonów. Utwórz pierwszy szablon, aby szybko dodawać powtarzalne treningi.</div>
+            ` : state.workoutTemplates.map(tpl => `
+              <div class="db-item">
+                <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+                  <span class="color-dot" style="background:${esc(tpl.color)}"></span>
+                  <div class="db-item-main">
+                    <div class="db-item-title">${esc(tpl.name)}</div>
+                    <div class="db-item-sub">${tpl.exerciseIds.length} ćwiczeń</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;flex-shrink:0;">
+                  <button class="icon-btn sm" data-action="open-template-editor" data-template-id="${esc(tpl.id)}" aria-label="Edytuj szablon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </button>
+                  <button class="icon-btn sm danger" data-action="delete-template" data-template-id="${esc(tpl.id)}" aria-label="Usuń szablon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
           <div style="display:flex;gap:8px;">
             <input type="text" id="exerciseBaseSearch" placeholder="Szukaj ćwiczenia..." value="${esc(exerciseSearchQuery)}" />
-            <button class="btn btn-primary" style="white-space:nowrap;" data-action="open-exercise-editor">+ Nowe</button>
+            <button class="btn btn-primary" style="white-space:nowrap;" data-action="open-exercise-editor">+ Ćwiczenie</button>
           </div>
           ${state.exercises.length === 0 ? `
             <div class="card empty-state">
-              <div>Baza ćwiczeń jest pusta. Utwórz swoje pierwsze ćwiczenie.</div>
+              <div>Baza ćwiczeń Daily Slop jest pusta. Utwórz swoje pierwsze ćwiczenie.</div>
               <button class="btn btn-primary" data-action="open-exercise-editor">+ Dodaj pierwsze ćwiczenie</button>
             </div>
           ` : filtered.length === 0 ? `
@@ -1976,10 +2063,10 @@
                   ${ex.note ? `<div class="card-sub" style="margin-top:3px;">${esc(ex.note)}</div>` : ''}
                 </div>
                 <div style="display:flex;gap:6px;flex-shrink:0;">
-                  <button class="icon-btn sm" data-action="open-exercise-editor" data-exercise-id="${esc(ex.id)}" aria-label="Edytuj">
+                  <button class="icon-btn sm" data-action="open-exercise-editor" data-exercise-id="${esc(ex.id)}" aria-label="Edytuj ćwiczenie">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                   </button>
-                  <button class="icon-btn sm danger" data-action="delete-exercise-db" data-exercise-id="${esc(ex.id)}" aria-label="Usuń">
+                  <button class="icon-btn sm danger" data-action="delete-exercise-db" data-exercise-id="${esc(ex.id)}" aria-label="Usuń ćwiczenie">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
                   </button>
                 </div>
@@ -1995,7 +2082,7 @@
         const month = calendarCursor.getMonth();
         const firstDay = new Date(year, month, 1);
         const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const offset = (firstDay.getDay() + 6) % 7; // Mon=0
+        const offset = (firstDay.getDay() + 6) % 7;
         const todayKey = toDateKey(new Date());
 
         let cells = '';
@@ -2093,7 +2180,7 @@
 
         document.getElementById('settingsContent').innerHTML = `
           <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-            <h2 class="card-title">Dzienne cele</h2>
+            <h2 class="card-title">Dzienne cele — Daily Slop</h2>
             <div class="form-grid">
               <div class="field">
                 <label>Kalorie (kcal)</label>
@@ -2117,14 +2204,14 @@
 
           <div class="card" style="display:flex;flex-direction:column;gap:10px;">
             <div>
-              <h2 class="card-title">Pamięć lokalna</h2>
+              <h2 class="card-title">O aplikacji Daily Slop</h2>
               <div class="card-sub">${esc(storageLabel)}</div>
             </div>
             <div class="stats-grid">
               <div class="stat-tile"><div class="stat-val" style="color:var(--green)">${dietDays}</div><div class="stat-lbl">Dni z dietą</div></div>
               <div class="stat-tile"><div class="stat-val">${wkDays}</div><div class="stat-lbl">Dni z treningiem</div></div>
-              <div class="stat-tile"><div class="stat-val" style="color:var(--carbs)">${state.foods.length}</div><div class="stat-lbl">Produktów w bazie</div></div>
-              <div class="stat-tile"><div class="stat-val" style="color:var(--fat)">${state.exercises.length}</div><div class="stat-lbl">Ćwiczeń w bazie</div></div>
+              <div class="stat-tile"><div class="stat-val" style="color:var(--carbs)">${state.foods.length}</div><div class="stat-lbl">Produktów (${state.foods.filter(f => f.barcode).length} z kodem)</div></div>
+              <div class="stat-tile"><div class="stat-val" style="color:var(--fat)">${state.exercises.length}</div><div class="stat-lbl">Ćwiczeń / ${state.workoutTemplates.length} szablonów</div></div>
             </div>
           </div>
 
@@ -2137,10 +2224,436 @@
           </div>
 
           <div class="info-box">
-            <strong>Jak dodać na ekran główny iPhone’a:</strong><br/>
-            Otwórz ten plik w Safari (najlepiej przez bezpłatny hosting HTTPS, np. GitHub Pages / Cloudflare Pages), stuknij ikonę <strong>Udostępnij</strong> → <strong>Do ekranu początkowego</strong>. Dane zapisują się lokalnie na telefonie — regularnie eksportuj kopię JSON.
+            <strong>Jak dodać Daily Slop na ekran główny iPhone’a:</strong><br/>
+            Otwórz ten plik w Safari (najlepiej przez bezpłatny hosting HTTPS, np. GitHub Pages / Cloudflare Pages), stuknij ikonę <strong>Udostępnij</strong> → <strong>Do ekranu początkowego</strong>.<br/><br/>
+            <strong>Skaner kodów kreskowych:</strong><br/>
+            Kamera wymaga HTTPS. Wyszukiwanie nowych kodów w <strong>Open Food Facts</strong> wymaga internetu, natomiast zapisane produkty z kodem kreskowym działają w 100% offline.
           </div>
         `;
+      }
+
+      // ============================================================
+      // BARCODE SCANNER & OPEN FOOD FACTS API v2
+      // ============================================================
+      async function stopBarcodeScanner() {
+        activeScannerSessionId++;
+        if (html5QrcodeInstance && isScannerRunning) {
+          try { await html5QrcodeInstance.stop(); } catch (_) {}
+          try { await html5QrcodeInstance.clear(); } catch (_) {}
+        }
+        isScannerRunning = false;
+        isHandlingScan = false;
+      }
+
+      function findFoodByBarcode(code, excludeId = null) {
+        const norm = normalizeBarcode(code);
+        if (!norm) return null;
+        return state.foods.find(f => f.barcode && normalizeBarcode(f.barcode) === norm && (!excludeId || String(f.id) !== String(excludeId))) || null;
+      }
+
+      async function fetchOpenFoodFacts(code) {
+        const norm = normalizeBarcode(code);
+        const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(norm)}.json?fields=code,product_name,product_name_pl,brands,quantity,serving_quantity,nutriments`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
+          if (res.status === 404) return { found: false, reason: 'not_found' };
+          if (!res.ok) return { found: false, reason: 'network_error' };
+          const data = await res.json();
+          if (!data || data.status !== 1 || !data.product) return { found: false, reason: 'not_found' };
+
+          const p = data.product;
+          const n = p.nutriments || {};
+          let name = String(p.product_name_pl || p.product_name || '').trim();
+          const brands = String(p.brands || '').trim();
+          if (name && brands && !name.toLowerCase().includes(brands.split(',')[0].trim().toLowerCase())) {
+            name = `${name} (${brands.split(',')[0].trim()})`;
+          } else if (!name && brands) {
+            name = brands;
+          }
+
+          let kcal = parseNum(n['energy-kcal_100g'], NaN);
+          if (!Number.isFinite(kcal)) {
+            const kj = parseNum(n['energy-kj_100g'], NaN);
+            kcal = Number.isFinite(kj) ? Math.round((kj / 4.184) * 10) / 10 : 0;
+          }
+          const protein = Math.max(0, Math.round(parseNum(n.proteins_100g, 0) * 10) / 10);
+          const carbs = Math.max(0, Math.round(parseNum(n.carbohydrates_100g, 0) * 10) / 10);
+          const fat = Math.max(0, Math.round(parseNum(n.fat_100g, 0) * 10) / 10);
+          const suspicious = (kcal === 0 && protein === 0 && carbs === 0 && fat === 0) || !name;
+
+          return {
+            found: true,
+            product: {
+              barcode: norm,
+              name: name || `Produkt ${norm}`,
+              baseGrams: 100,
+              kcal: Math.max(0, Math.round(kcal * 10) / 10),
+              protein, carbs, fat,
+              quantity: String(p.quantity || ''),
+              servingQuantity: p.serving_quantity ? String(p.serving_quantity) : '',
+              suspicious
+            }
+          };
+        } catch (_) {
+          clearTimeout(timer);
+          return { found: false, reason: 'network_error' };
+        }
+      }
+
+      function renderBarcodeScannerUI(box, opts) {
+        const { onCodeFound, statusMessage = '' } = opts;
+        box.innerHTML = `
+          ${statusMessage ? `<div class="info-box">${esc(statusMessage)}</div>` : ''}
+          <div class="scanner-reader-wrap">
+            <div id="barcode-reader"></div>
+          </div>
+          <div id="scannerMsg" class="card-sub" style="text-align:center;">Kliknij „Uruchom kamerę”, wybierz zdjęcie z kodem lub wpisz numer ręcznie.</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="btn btn-primary" id="btnStartCam">Uruchom kamerę</button>
+            <label class="btn btn-secondary" for="barcodeFileInp" style="cursor:pointer;">Skanuj ze zdjęcia</label>
+            <input type="file" id="barcodeFileInp" accept="image/*" capture="environment" class="hidden" />
+          </div>
+          <div class="field">
+            <label>Lub wpisz kod kreskowy ręcznie (EAN / UPC / Code-128)</label>
+            <div class="input-with-btn">
+              <input type="text" id="manualBarcodeInp" inputmode="numeric" placeholder="np. 5901234567890" />
+              <button class="btn btn-green" id="btnManualBarcode" style="white-space:nowrap;">Szukaj</button>
+            </div>
+          </div>
+        `;
+
+        const msgEl = box.querySelector('#scannerMsg');
+        const camBtn = box.querySelector('#btnStartCam');
+        const fileInp = box.querySelector('#barcodeFileInp');
+        const manualInp = box.querySelector('#manualBarcodeInp');
+        const manualBtn = box.querySelector('#btnManualBarcode');
+
+        const handleCode = async (rawCode) => {
+          const clean = normalizeBarcode(rawCode);
+          if (!clean) { showToast('Wpisz poprawny kod kreskowy'); return; }
+          if (isHandlingScan) return;
+          isHandlingScan = true;
+          await stopBarcodeScanner();
+          isHandlingScan = false;
+          onCodeFound(clean);
+        };
+
+        camBtn.addEventListener('click', async () => {
+          if (isScannerRunning) {
+            await stopBarcodeScanner();
+            camBtn.textContent = 'Uruchom kamerę';
+            msgEl.textContent = 'Kamera zatrzymana.';
+            return;
+          }
+          if (!window.Html5Qrcode) {
+            msgEl.innerHTML = '<span style="color:#fca5a5;">Biblioteka skanera nie załadowała się (sprawdź internet). Wpisz kod ręcznie poniżej.</span>';
+            return;
+          }
+          if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+            msgEl.innerHTML = '<span style="color:#fde68a;">Kamera na iPhone wymaga HTTPS (np. GitHub Pages). Użyj „Skanuj ze zdjęcia” lub wpisz kod ręcznie.</span>';
+            return;
+          }
+
+          try {
+            if (!html5QrcodeInstance) {
+              html5QrcodeInstance = new Html5Qrcode('barcode-reader');
+            }
+            const mySession = ++activeScannerSessionId;
+            msgEl.textContent = 'Uruchamianie tylnej kamery...';
+            const formats = [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+              Html5QrcodeSupportedFormats.CODE_39
+            ];
+            await html5QrcodeInstance.start(
+              { facingMode: 'environment' },
+              {
+                fps: 10,
+                qrbox: (w, h) => ({ width: Math.min(280, Math.floor(w * 0.85)), height: Math.min(130, Math.floor(h * 0.5)) }),
+                formatsToSupport: formats
+              },
+              (decodedText) => {
+                if (mySession !== activeScannerSessionId) return;
+                handleCode(decodedText);
+              },
+              () => {}
+            );
+            isScannerRunning = true;
+            camBtn.textContent = 'Zatrzymaj kamerę';
+            msgEl.textContent = 'Skieruj kamerę na kod kreskowy.';
+            const videoEl = box.querySelector('#barcode-reader video');
+            if (videoEl) {
+              videoEl.setAttribute('playsinline', 'true');
+              videoEl.setAttribute('muted', 'true');
+            }
+          } catch (_) {
+            isScannerRunning = false;
+            camBtn.textContent = 'Uruchom kamerę';
+            msgEl.innerHTML = '<span style="color:#fca5a5;">Brak dostępu do kamery. Sprawdź uprawnienia w Safari albo użyj zdjęcia / ręcznego wpisania.</span>';
+          }
+        });
+
+        fileInp.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          if (isScannerRunning) await stopBarcodeScanner();
+          if (!window.Html5Qrcode) {
+            showToast('Brak biblioteki skanera — wpisz kod ręcznie');
+            e.target.value = '';
+            return;
+          }
+          msgEl.textContent = 'Analizowanie zdjęcia...';
+          try {
+            if (!html5QrcodeInstance) {
+              html5QrcodeInstance = new Html5Qrcode('barcode-reader');
+            }
+            const decoded = await html5QrcodeInstance.scanFile(file, false);
+            await handleCode(decoded);
+          } catch (_) {
+            msgEl.innerHTML = '<span style="color:#fde68a;">Nie udało się odczytać kodu ze zdjęcia. Spróbuj ostrzejszego ujęcia lub wpisz numer ręcznie.</span>';
+          }
+          e.target.value = '';
+        });
+
+        manualBtn.addEventListener('click', () => handleCode(manualInp.value));
+        manualInp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); handleCode(manualInp.value); }
+        });
+      }
+
+      function openBarcodeScannerModal({ mode = 'meal', defaultMealId = 'breakfast', excludeFoodId = null, onRepoScanned = null } = {}) {
+        const title = mode === 'repo' ? 'Skanuj kod do bazy' : 'Skaner kodów — Daily Slop';
+        openModal(title, (body) => {
+          const startScanView = (statusMessage = '') => {
+            renderBarcodeScannerUI(body, {
+              statusMessage,
+              onCodeFound: (code) => handleScannedCode(code)
+            });
+          };
+
+          const handleScannedCode = async (code) => {
+            const localFood = findFoodByBarcode(code, mode === 'repo' ? excludeFoodId : null);
+
+            if (mode === 'repo') {
+              if (localFood) {
+                body.innerHTML = `
+                  <div class="warn-box">
+                    Kod <strong>${esc(code)}</strong> jest już przypisany do produktu: <strong>${esc(localFood.name)}</strong>.
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <button class="btn btn-primary" id="btnEditDup">Edytuj istniejący</button>
+                    <button class="btn btn-secondary" id="btnScanOther">Użyj innego kodu</button>
+                  </div>
+                `;
+                body.querySelector('#btnEditDup').addEventListener('click', () => openFoodEditorModal(localFood.id));
+                body.querySelector('#btnScanOther').addEventListener('click', () => startScanView());
+                return;
+              }
+              body.innerHTML = `<div class="info-box">Szukam kodu <strong>${esc(code)}</strong> w Open Food Facts...</div>`;
+              const off = await fetchOpenFoodFacts(code);
+              closeModal();
+              if (typeof onRepoScanned === 'function') onRepoScanned({ code, off });
+              return;
+            }
+
+            if (localFood) {
+              renderLocalMatchView(localFood, defaultMealId);
+              return;
+            }
+
+            body.innerHTML = `<div class="info-box">Brak w lokalnej bazie. Szukam kodu <strong>${esc(code)}</strong> w Open Food Facts...</div>`;
+            const off = await fetchOpenFoodFacts(code);
+            if (off.found) renderOFFMatchView(off.product, defaultMealId);
+            else renderManualAddFromScanView(code, off.reason, defaultMealId);
+          };
+
+          const renderLocalMatchView = (food, mealId) => {
+            body.innerHTML = `
+              <div class="info-box" style="background:var(--green-soft);border-color:rgba(34,197,94,0.35);color:#bbf7d0;">
+                Znaleziono w Twojej lokalnej bazie!
+              </div>
+              <div class="card" style="background:var(--bg-2);padding:12px;">
+                <div style="font-weight:700;font-size:15px;">${esc(food.name)}</div>
+                <div class="card-sub">EAN ${esc(food.barcode)} • baza ${fmtNum(food.baseGrams)}g: ${fmtInt(food.kcal)} kcal (B ${fmtNum(food.protein)} / W ${fmtNum(food.carbs)} / T ${fmtNum(food.fat)})</div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label>Posiłek</label>
+                  <select id="scMealSel">${MEAL_TYPES.map(m => `<option value="${m.id}" ${m.id === mealId ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
+                </div>
+                <div class="field">
+                  <label>Porcja (g)</label>
+                  <input id="scGrams" inputmode="decimal" value="${fmtNum(food.baseGrams)}" />
+                </div>
+              </div>
+              <div class="live-preview" id="scPreview"></div>
+              <button class="btn btn-green btn-block" id="scAddLocalBtn">Dodaj do posiłku</button>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button class="btn btn-secondary" id="scEditLocalBtn">Edytuj w bazie</button>
+                <button class="btn btn-secondary" id="scAgainBtn">Skanuj kolejny</button>
+              </div>
+            `;
+            const updatePrev = () => {
+              const g = Math.max(0, parseNum(body.querySelector('#scGrams').value, 0));
+              const r = food.baseGrams > 0 ? g / food.baseGrams : 0;
+              body.querySelector('#scPreview').innerHTML = `
+                <div><div class="lp-val" style="color:var(--green)">${fmtInt(food.kcal * r)}</div><div class="lp-lbl">kcal</div></div>
+                <div><div class="lp-val" style="color:var(--accent)">${fmtNum(food.protein * r)}g</div><div class="lp-lbl">Białko</div></div>
+                <div><div class="lp-val" style="color:var(--carbs)">${fmtNum(food.carbs * r)}g</div><div class="lp-lbl">Węgle</div></div>
+                <div><div class="lp-val" style="color:var(--fat)">${fmtNum(food.fat * r)}g</div><div class="lp-lbl">Tłuszcze</div></div>
+              `;
+            };
+            updatePrev();
+            body.querySelector('#scGrams').addEventListener('input', updatePrev);
+            body.querySelector('#scAddLocalBtn').addEventListener('click', async () => {
+              const targetMeal = body.querySelector('#scMealSel').value;
+              const g = Math.max(0, parseNum(body.querySelector('#scGrams').value, 0));
+              const r = food.baseGrams > 0 ? g / food.baseGrams : 0;
+              ensureDietDay(selectedDate)[targetMeal].push({
+                id: uid('entry'), foodId: food.id, name: food.name, grams: g,
+                kcal: food.kcal * r, protein: food.protein * r, carbs: food.carbs * r, fat: food.fat * r,
+                baseGrams: food.baseGrams, baseKcal: food.kcal, baseProtein: food.protein, baseCarbs: food.carbs, baseFat: food.fat
+              });
+              await saveState();
+              closeModal();
+              renderDietTab();
+              showToast(`Dodano: ${food.name}`);
+            });
+            body.querySelector('#scEditLocalBtn').addEventListener('click', () => openFoodEditorModal(food.id));
+            body.querySelector('#scAgainBtn').addEventListener('click', () => startScanView());
+          };
+
+          const renderOFFMatchView = (p, mealId) => {
+            body.innerHTML = `
+              <div class="${p.suspicious ? 'warn-box' : 'info-box'}">
+                <strong>Znaleziono w Open Food Facts</strong> — zweryfikuj dane z etykietą przed zapisem.
+                ${p.quantity ? `<br/>Opakowanie: ${esc(p.quantity)}` : ''}${p.servingQuantity ? ` • Porcja: ${esc(p.servingQuantity)} g` : ''}
+              </div>
+              <div class="form-grid">
+                <div class="field full"><label>Nazwa produktu</label><input id="offName" value="${esc(p.name)}" /></div>
+                <div class="field full"><label>Kod kreskowy</label><input id="offBarcode" inputmode="numeric" value="${esc(p.barcode)}" /></div>
+                <div class="field"><label>Gramatura bazowa (g)</label><input id="offBase" inputmode="decimal" value="100" /></div>
+                <div class="field"><label>Kalorie (kcal)</label><input id="offKcal" inputmode="decimal" value="${fmtNum(p.kcal)}" /></div>
+                <div class="field"><label>Białko (g)</label><input id="offP" inputmode="decimal" value="${fmtNum(p.protein)}" /></div>
+                <div class="field"><label>Węglowodany (g)</label><input id="offC" inputmode="decimal" value="${fmtNum(p.carbs)}" /></div>
+                <div class="field full"><label>Tłuszcze (g)</label><input id="offF" inputmode="decimal" value="${fmtNum(p.fat)}" /></div>
+              </div>
+              <label class="checkbox-row"><input type="checkbox" id="offSaveRepo" checked /><span>Zapisz w mojej bazie (z kodem kreskowym)</span></label>
+              <div class="form-grid">
+                <div class="field"><label>Posiłek</label><select id="offMealSel">${MEAL_TYPES.map(m => `<option value="${m.id}" ${m.id === mealId ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></div>
+                <div class="field"><label>Porcja do dodania (g)</label><input id="offPortion" inputmode="decimal" value="${p.servingQuantity ? esc(p.servingQuantity) : '100'}" /></div>
+              </div>
+              <button class="btn btn-green btn-block" id="offSaveAndAdd">Zapisz i dodaj do posiłku</button>
+              <button class="btn btn-secondary btn-block" id="offSaveOnly">Tylko zapisz w bazie</button>
+            `;
+            const doSave = async (addToMeal) => {
+              const name = body.querySelector('#offName').value.trim();
+              if (!name) return showToast('Podaj nazwę produktu');
+              const data = {
+                name,
+                barcode: normalizeBarcode(body.querySelector('#offBarcode').value),
+                baseGrams: Math.max(1, parseNum(body.querySelector('#offBase').value, 100)),
+                kcal: Math.max(0, parseNum(body.querySelector('#offKcal').value, 0)),
+                protein: Math.max(0, parseNum(body.querySelector('#offP').value, 0)),
+                carbs: Math.max(0, parseNum(body.querySelector('#offC').value, 0)),
+                fat: Math.max(0, parseNum(body.querySelector('#offF').value, 0))
+              };
+              let foodId = null;
+              if (!addToMeal || body.querySelector('#offSaveRepo').checked) {
+                const dup = findFoodByBarcode(data.barcode);
+                if (dup) {
+                  foodId = dup.id;
+                } else {
+                  foodId = uid('food');
+                  state.foods.unshift({ id: foodId, ...data });
+                }
+              }
+              if (addToMeal) {
+                const mId = body.querySelector('#offMealSel').value;
+                const g = Math.max(0, parseNum(body.querySelector('#offPortion').value, data.baseGrams));
+                const r = g / data.baseGrams;
+                ensureDietDay(selectedDate)[mId].push({
+                  id: uid('entry'), foodId, name: data.name, grams: g,
+                  kcal: data.kcal * r, protein: data.protein * r, carbs: data.carbs * r, fat: data.fat * r,
+                  baseGrams: data.baseGrams, baseKcal: data.kcal, baseProtein: data.protein, baseCarbs: data.carbs, baseFat: data.fat
+                });
+              }
+              await saveState();
+              closeModal();
+              renderDietTab();
+              showToast(addToMeal ? 'Zapisano i dodano do posiłku' : 'Zapisano w bazie');
+            };
+            body.querySelector('#offSaveAndAdd').addEventListener('click', () => doSave(true));
+            body.querySelector('#offSaveOnly').addEventListener('click', () => doSave(false));
+          };
+
+          const renderManualAddFromScanView = (code, reason, mealId) => {
+            const reasonText = reason === 'network_error'
+              ? `Brak połączenia z Open Food Facts dla kodu ${code}.`
+              : `Brak produktu w Open Food Facts dla kodu ${code}.`;
+            body.innerHTML = `
+              <div class="warn-box">
+                <strong>${esc(reasonText)}</strong><br/>
+                Wpisz dane ręcznie poniżej — produkt zapisze się z kodem w bazie Daily Slop i przy kolejnym skanie wskoczy automatycznie.
+              </div>
+              <div class="form-grid">
+                <div class="field full"><label>Nazwa produktu</label><input id="mnName" placeholder="np. Serek wiejski" /></div>
+                <div class="field full"><label>Kod kreskowy</label><input id="mnBarcode" inputmode="numeric" value="${esc(code)}" /></div>
+                <div class="field"><label>Gramatura bazowa (g)</label><input id="mnBase" inputmode="decimal" value="100" /></div>
+                <div class="field"><label>Kalorie (kcal)</label><input id="mnKcal" inputmode="decimal" placeholder="0" /></div>
+                <div class="field"><label>Białko (g)</label><input id="mnP" inputmode="decimal" placeholder="0" /></div>
+                <div class="field"><label>Węglowodany (g)</label><input id="mnC" inputmode="decimal" placeholder="0" /></div>
+                <div class="field full"><label>Tłuszcze (g)</label><input id="mnF" inputmode="decimal" placeholder="0" /></div>
+              </div>
+              <div class="form-grid">
+                <div class="field"><label>Posiłek</label><select id="mnMealSel">${MEAL_TYPES.map(m => `<option value="${m.id}" ${m.id === mealId ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></div>
+                <div class="field"><label>Porcja (g)</label><input id="mnPortion" inputmode="decimal" value="100" /></div>
+              </div>
+              <button class="btn btn-green btn-block" id="mnSaveAddBtn">Zapisz i dodaj do posiłku</button>
+              <button class="btn btn-secondary btn-block" id="mnSaveOnlyBtn">Zapisz w bazie</button>
+            `;
+            const doSave = async (addToMeal) => {
+              const name = body.querySelector('#mnName').value.trim();
+              if (!name) return showToast('Podaj nazwę produktu');
+              const barcode = normalizeBarcode(body.querySelector('#mnBarcode').value);
+              const dup = findFoodByBarcode(barcode);
+              if (dup) return showToast(`Ten kod już istnieje (${dup.name})`);
+              const baseGrams = Math.max(1, parseNum(body.querySelector('#mnBase').value, 100));
+              const food = {
+                id: uid('food'), name, barcode, baseGrams,
+                kcal: Math.max(0, parseNum(body.querySelector('#mnKcal').value, 0)),
+                protein: Math.max(0, parseNum(body.querySelector('#mnP').value, 0)),
+                carbs: Math.max(0, parseNum(body.querySelector('#mnC').value, 0)),
+                fat: Math.max(0, parseNum(body.querySelector('#mnF').value, 0))
+              };
+              state.foods.unshift(food);
+              if (addToMeal) {
+                const mId = body.querySelector('#mnMealSel').value;
+                const g = Math.max(0, parseNum(body.querySelector('#mnPortion').value, baseGrams));
+                const r = g / baseGrams;
+                ensureDietDay(selectedDate)[mId].push({
+                  id: uid('entry'), foodId: food.id, name: food.name, grams: g,
+                  kcal: food.kcal * r, protein: food.protein * r, carbs: food.carbs * r, fat: food.fat * r,
+                  baseGrams: food.baseGrams, baseKcal: food.kcal, baseProtein: food.protein, baseCarbs: food.carbs, baseFat: food.fat
+                });
+              }
+              await saveState();
+              closeModal();
+              renderDietTab();
+              showToast(addToMeal ? 'Zapisano i dodano do posiłku' : 'Zapisano w bazie');
+            };
+            body.querySelector('#mnSaveAddBtn').addEventListener('click', () => doSave(true));
+            body.querySelector('#mnSaveOnlyBtn').addEventListener('click', () => doSave(false));
+          };
+
+          startScanView();
+        });
       }
 
       // ============================================================
@@ -2148,21 +2661,26 @@
       // ============================================================
       function openAddMealModal(mealId) {
         const meal = MEAL_TYPES.find(m => m.id === mealId) || MEAL_TYPES[0];
-        let mode = 'quick'; // 'quick' | 'db' | 'create'
+        let mode = 'quick';
         let search = '';
         let pickedFoodId = null;
 
         openModal(`Dodaj: ${meal.label}`, (body) => {
           const render = () => {
             body.innerHTML = `
-              <div class="segmented three">
-                <button class="seg-btn ${mode === 'quick' ? 'active' : ''}" data-m="quick">Jednorazowy</button>
+              <div class="segmented four">
+                <button class="seg-btn ${mode === 'quick' ? 'active' : ''}" data-m="quick">Jednoraz.</button>
                 <button class="seg-btn ${mode === 'db' ? 'active' : ''}" data-m="db">Z bazy</button>
-                <button class="seg-btn ${mode === 'create' ? 'active' : ''}" data-m="create">Nowy do bazy</button>
+                <button class="seg-btn ${mode === 'create' ? 'active' : ''}" data-m="create">Nowy</button>
+                <button class="seg-btn" data-m="scan">Skanuj</button>
               </div>
               <div id="mealModalBody" style="display:flex;flex-direction:column;gap:10px;"></div>
             `;
             body.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
+              if (b.dataset.m === 'scan') {
+                openBarcodeScannerModal({ mode: 'meal', defaultMealId: meal.id });
+                return;
+              }
               mode = b.dataset.m;
               pickedFoodId = null;
               render();
@@ -2180,9 +2698,16 @@
                   <div class="field"><label>Węglowodany (g)</label><input id="qfC" inputmode="decimal" placeholder="0" /></div>
                   <div class="field full"><label>Tłuszcze (g)</label><input id="qfF" inputmode="decimal" placeholder="0" /></div>
                 </div>
-                <label class="checkbox-row"><input type="checkbox" id="qfSaveDb" /><span>Zapisz też w bazie posiłków</span></label>
+                <label class="checkbox-row"><input type="checkbox" id="qfSaveDb" /><span>Zapisz też w bazie produktów</span></label>
+                <div class="field hidden" id="qfBarcodeWrap">
+                  <label>Kod kreskowy (opcjonalnie)</label>
+                  <input id="qfBarcode" inputmode="numeric" placeholder="np. 590..." />
+                </div>
                 <button class="btn btn-green btn-block" id="qfAddBtn">Dodaj do posiłku</button>
               `;
+              const qfChk = box.querySelector('#qfSaveDb');
+              const qfBw = box.querySelector('#qfBarcodeWrap');
+              qfChk.addEventListener('change', () => qfBw.classList.toggle('hidden', !qfChk.checked));
               box.querySelector('#qfAddBtn').addEventListener('click', async () => {
                 const name = box.querySelector('#qfName').value.trim();
                 if (!name) return showToast('Podaj nazwę posiłku');
@@ -2193,9 +2718,12 @@
                 const fat = Math.max(0, parseNum(box.querySelector('#qfF').value, 0));
                 let foodId = null;
 
-                if (box.querySelector('#qfSaveDb').checked) {
+                if (qfChk.checked) {
+                  const barcode = normalizeBarcode(box.querySelector('#qfBarcode').value);
+                  const dup = findFoodByBarcode(barcode);
+                  if (dup) return showToast(`Ten kod już istnieje (${dup.name})`);
                   foodId = uid('food');
-                  state.foods.unshift({ id: foodId, name, baseGrams: Math.max(1, grams), kcal, protein, carbs, fat });
+                  state.foods.unshift({ id: foodId, name, barcode, baseGrams: Math.max(1, grams), kcal, protein, carbs, fat });
                 }
 
                 ensureDietDay(selectedDate)[meal.id].push({
@@ -2248,16 +2776,20 @@
                   showToast('Dodano z bazy');
                 });
               } else {
-                const list = state.foods.filter(f => f.name.toLowerCase().includes(search.toLowerCase()));
+                const q = search.toLowerCase();
+                const list = state.foods.filter(f => f.name.toLowerCase().includes(q) || (f.barcode && f.barcode.toLowerCase().includes(q)));
                 box.innerHTML = `
-                  <input id="dbSearch" placeholder="Szukaj w bazie..." value="${esc(search)}" />
+                  <input id="dbSearch" placeholder="Szukaj po nazwie lub kodzie..." value="${esc(search)}" />
                   <div class="db-list">
-                    ${state.foods.length === 0 ? `<div class="empty-inline">Baza posiłków jest pusta. Przejdź do zakładki „Nowy do bazy”.</div>` :
+                    ${state.foods.length === 0 ? `<div class="empty-inline">Baza posiłków jest pusta. Przejdź do zakładki „Nowy” lub „Skanuj”.</div>` :
                       list.length === 0 ? `<div class="empty-inline">Brak wyników.</div>` :
                       list.map(f => `
                         <button class="db-item" data-pick-f="${esc(f.id)}" style="text-align:left;">
                           <div class="db-item-main">
-                            <div class="db-item-title">${esc(f.name)}</div>
+                            <div class="db-item-title" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                              <span>${esc(f.name)}</span>
+                              ${f.barcode ? `<span class="badge badge-barcode">${esc(f.barcode)}</span>` : ''}
+                            </div>
                             <div class="db-item-sub">${fmtNum(f.baseGrams)}g • ${fmtInt(f.kcal)} kcal • B ${fmtNum(f.protein)} / W ${fmtNum(f.carbs)} / T ${fmtNum(f.fat)}</div>
                           </div>
                           <span style="color:var(--green);font-weight:800;font-size:18px;">+</span>
@@ -2284,6 +2816,13 @@
               box.innerHTML = `
                 <div class="form-grid">
                   <div class="field full"><label>Nazwa produktu / dania</label><input id="nfName" placeholder="np. Owsianka" /></div>
+                  <div class="field full">
+                    <label>Kod kreskowy (opcjonalnie)</label>
+                    <div class="input-with-btn">
+                      <input id="nfBarcode" inputmode="numeric" placeholder="np. 590..." />
+                      <button class="btn btn-sm btn-accent-soft" id="nfScanBtn" style="white-space:nowrap;">Skanuj</button>
+                    </div>
+                  </div>
                   <div class="field"><label>Gramatura bazowa (g)</label><input id="nfBase" inputmode="decimal" value="100" /></div>
                   <div class="field"><label>Kalorie (kcal)</label><input id="nfKcal" inputmode="decimal" placeholder="0" /></div>
                   <div class="field"><label>Białko (g)</label><input id="nfP" inputmode="decimal" placeholder="0" /></div>
@@ -2294,6 +2833,15 @@
                 <div class="field" id="nfGWrap"><label>Ile gramów dodać teraz?</label><input id="nfG" inputmode="decimal" value="100" /></div>
                 <button class="btn btn-green btn-block" id="nfSave">Zapisz w bazie</button>
               `;
+              box.querySelector('#nfScanBtn').addEventListener('click', () => {
+                openBarcodeScannerModal({
+                  mode: 'repo',
+                  onRepoScanned: ({ code, off }) => {
+                    const prefill = off && off.found ? off.product : { barcode: code, name: '', baseGrams: 100, kcal: 0, protein: 0, carbs: 0, fat: 0 };
+                    openFoodEditorModal(null, prefill);
+                  }
+                });
+              });
               const chk = box.querySelector('#nfAddNow');
               const wrap = box.querySelector('#nfGWrap');
               const baseInp = box.querySelector('#nfBase');
@@ -2304,9 +2852,12 @@
               box.querySelector('#nfSave').addEventListener('click', async () => {
                 const name = box.querySelector('#nfName').value.trim();
                 if (!name) return showToast('Podaj nazwę');
+                const barcode = normalizeBarcode(box.querySelector('#nfBarcode').value);
+                const dup = findFoodByBarcode(barcode);
+                if (dup) return showToast(`Ten kod już istnieje (${dup.name})`);
                 const baseGrams = Math.max(1, parseNum(baseInp.value, 100));
                 const food = {
-                  id: uid('food'), name, baseGrams,
+                  id: uid('food'), name, barcode, baseGrams,
                   kcal: Math.max(0, parseNum(box.querySelector('#nfKcal').value, 0)),
                   protein: Math.max(0, parseNum(box.querySelector('#nfP').value, 0)),
                   carbs: Math.max(0, parseNum(box.querySelector('#nfC').value, 0)),
@@ -2333,126 +2884,159 @@
         });
       }
 
-      function openFoodEditorModal(foodId = null) {
+      function openFoodEditorModal(foodId = null, prefill = null) {
         const existing = foodId ? state.foods.find(f => String(f.id) === String(foodId)) : null;
-        openModal(existing ? 'Edytuj produkt' : 'Nowy produkt w bazie', (body) => {
+        const src = prefill || existing || { name: '', barcode: '', baseGrams: 100, kcal: 0, protein: 0, carbs: 0, fat: 0 };
+
+        openModal(existing ? 'Edytuj produkt w bazie' : 'Nowy produkt w bazie', (body) => {
           body.innerHTML = `
             <div class="form-grid">
-              <div class="field full"><label>Nazwa</label><input id="feName" value="${esc(existing ? existing.name : '')}" /></div>
-              <div class="field"><label>Gramatura bazowa (g)</label><input id="feBase" inputmode="decimal" value="${existing ? fmtNum(existing.baseGrams) : '100'}" /></div>
-              <div class="field"><label>Kalorie (kcal)</label><input id="feKcal" inputmode="decimal" value="${existing ? fmtNum(existing.kcal) : ''}" /></div>
-              <div class="field"><label>Białko (g)</label><input id="feP" inputmode="decimal" value="${existing ? fmtNum(existing.protein) : ''}" /></div>
-              <div class="field"><label>Węglowodany (g)</label><input id="feC" inputmode="decimal" value="${existing ? fmtNum(existing.carbs) : ''}" /></div>
-              <div class="field full"><label>Tłuszcze (g)</label><input id="feF" inputmode="decimal" value="${existing ? fmtNum(existing.fat) : ''}" /></div>
+              <div class="field full"><label>Nazwa produktu / dania</label><input id="feName" value="${esc(src.name)}" placeholder="np. Pierś z kurczaka" /></div>
+              <div class="field full">
+                <label>Kod kreskowy (opcjonalnie)</label>
+                <div class="input-with-btn">
+                  <input id="feBarcode" inputmode="numeric" value="${esc(src.barcode || '')}" placeholder="np. 590..." />
+                  <button class="btn btn-sm btn-accent-soft" id="feScanBtn" style="white-space:nowrap;">Skanuj</button>
+                </div>
+              </div>
+              <div class="field"><label>Gramatura bazowa (g)</label><input id="feBase" inputmode="decimal" value="${fmtNum(src.baseGrams || 100)}" /></div>
+              <div class="field"><label>Kalorie (kcal)</label><input id="feKcal" inputmode="decimal" value="${fmtNum(src.kcal || 0)}" /></div>
+              <div class="field"><label>Białko (g)</label><input id="feP" inputmode="decimal" value="${fmtNum(src.protein || 0)}" /></div>
+              <div class="field"><label>Węglowodany (g)</label><input id="feC" inputmode="decimal" value="${fmtNum(src.carbs || 0)}" /></div>
+              <div class="field full"><label>Tłuszcze (g)</label><input id="feF" inputmode="decimal" value="${fmtNum(src.fat || 0)}" /></div>
             </div>
-            <button class="btn btn-green btn-block" id="feSave">${existing ? 'Zapisz zmiany' : 'Dodaj produkt'}</button>
+            <button class="btn btn-green btn-block" id="feSaveBtn">Zapisz</button>
           `;
-          body.querySelector('#feSave').addEventListener('click', async () => {
+
+          body.querySelector('#feScanBtn').addEventListener('click', () => {
+            openBarcodeScannerModal({
+              mode: 'repo',
+              excludeFoodId: existing ? existing.id : null,
+              onRepoScanned: ({ code, off }) => {
+                const next = off && off.found ? off.product : {
+                  name: body.querySelector('#feName').value,
+                  barcode: code,
+                  baseGrams: parseNum(body.querySelector('#feBase').value, 100),
+                  kcal: parseNum(body.querySelector('#feKcal').value, 0),
+                  protein: parseNum(body.querySelector('#feP').value, 0),
+                  carbs: parseNum(body.querySelector('#feC').value, 0),
+                  fat: parseNum(body.querySelector('#feF').value, 0)
+                };
+                openFoodEditorModal(existing ? existing.id : null, next);
+              }
+            });
+          });
+
+          body.querySelector('#feSaveBtn').addEventListener('click', async () => {
             const name = body.querySelector('#feName').value.trim();
-            if (!name) return showToast('Podaj nazwę');
-            const payload = {
-              name,
+            if (!name) return showToast('Podaj nazwę produktu');
+            const barcode = normalizeBarcode(body.querySelector('#feBarcode').value);
+            const dup = findFoodByBarcode(barcode, existing ? existing.id : null);
+            if (dup) return showToast(`Ten kod już istnieje (${dup.name})`);
+
+            const data = {
+              name, barcode,
               baseGrams: Math.max(1, parseNum(body.querySelector('#feBase').value, 100)),
               kcal: Math.max(0, parseNum(body.querySelector('#feKcal').value, 0)),
               protein: Math.max(0, parseNum(body.querySelector('#feP').value, 0)),
               carbs: Math.max(0, parseNum(body.querySelector('#feC').value, 0)),
               fat: Math.max(0, parseNum(body.querySelector('#feF').value, 0))
             };
-            if (existing) Object.assign(existing, payload);
-            else state.foods.unshift({ id: uid('food'), ...payload });
+            if (existing) {
+              Object.assign(existing, data);
+            } else {
+              state.foods.unshift({ id: uid('food'), ...data });
+            }
             await saveState();
             closeModal();
             renderDietTab();
-            showToast(existing ? 'Zaktualizowano produkt' : 'Dodano produkt');
+            showToast(existing ? 'Zaktualizowano produkt' : 'Dodano do bazy');
           });
         });
       }
 
       function openEditMealEntryModal(mealId, entryId) {
-        const entry = (ensureDietDay(selectedDate)[mealId] || []).find(e => String(e.id) === String(entryId));
+        const day = ensureDietDay(selectedDate);
+        const entry = (day[mealId] || []).find(it => String(it.id) === String(entryId));
         if (!entry) return;
-        const canScale = entry.baseGrams && entry.baseGrams > 0 && entry.baseKcal !== undefined;
+
         openModal('Edytuj wpis', (body) => {
           body.innerHTML = `
             <div class="form-grid">
-              <div class="field full"><label>Nazwa</label><input id="eeName" value="${esc(entry.name)}" /></div>
-              <div class="field"><label>Gramatura (g)</label><input id="eeG" inputmode="decimal" value="${fmtNum(entry.grams)}" /></div>
-              <div class="field"><label>Kalorie (kcal)</label><input id="eeKcal" inputmode="decimal" value="${fmtNum(entry.kcal)}" /></div>
-              <div class="field"><label>Białko (g)</label><input id="eeP" inputmode="decimal" value="${fmtNum(entry.protein)}" /></div>
-              <div class="field"><label>Węglowodany (g)</label><input id="eeC" inputmode="decimal" value="${fmtNum(entry.carbs)}" /></div>
-              <div class="field full"><label>Tłuszcze (g)</label><input id="eeF" inputmode="decimal" value="${fmtNum(entry.fat)}" /></div>
+              <div class="field full"><label>Nazwa</label><input id="emName" value="${esc(entry.name)}" /></div>
+              <div class="field"><label>Gramatura (g)</label><input id="emGrams" inputmode="decimal" value="${fmtNum(entry.grams)}" /></div>
+              <div class="field"><label>Kalorie (kcal)</label><input id="emKcal" inputmode="decimal" value="${fmtNum(entry.kcal)}" /></div>
+              <div class="field"><label>Białko (g)</label><input id="emP" inputmode="decimal" value="${fmtNum(entry.protein)}" /></div>
+              <div class="field"><label>Węglowodany (g)</label><input id="emC" inputmode="decimal" value="${fmtNum(entry.carbs)}" /></div>
+              <div class="field full"><label>Tłuszcze (g)</label><input id="emF" inputmode="decimal" value="${fmtNum(entry.fat)}" /></div>
             </div>
-            <button class="btn btn-green btn-block" id="eeSave">Zapisz zmiany</button>
+            <button class="btn btn-green btn-block" id="emSaveBtn">Zapisz zmiany</button>
           `;
-          if (canScale) {
-            body.querySelector('#eeG').addEventListener('input', (e) => {
-              const g = Math.max(0, parseNum(e.target.value, 0));
-              const r = g / entry.baseGrams;
-              body.querySelector('#eeKcal').value = fmtNum(entry.baseKcal * r);
-              body.querySelector('#eeP').value = fmtNum(entry.baseProtein * r);
-              body.querySelector('#eeC').value = fmtNum(entry.baseCarbs * r);
-              body.querySelector('#eeF').value = fmtNum(entry.baseFat * r);
-            });
-          }
-          body.querySelector('#eeSave').addEventListener('click', async () => {
-            const name = body.querySelector('#eeName').value.trim();
+          const baseG = entry.baseGrams || entry.grams || 100;
+          const bK = entry.baseKcal !== undefined ? entry.baseKcal : entry.kcal;
+          const bP = entry.baseProtein !== undefined ? entry.baseProtein : entry.protein;
+          const bC = entry.baseCarbs !== undefined ? entry.baseCarbs : entry.carbs;
+          const bF = entry.baseFat !== undefined ? entry.baseFat : entry.fat;
+          body.querySelector('#emGrams').addEventListener('input', () => {
+            if (!entry.foodId && entry.baseGrams === undefined) return;
+            const g = Math.max(0, parseNum(body.querySelector('#emGrams').value, 0));
+            const r = baseG > 0 ? g / baseG : 0;
+            body.querySelector('#emKcal').value = fmtNum(bK * r);
+            body.querySelector('#emP').value = fmtNum(bP * r);
+            body.querySelector('#emC').value = fmtNum(bC * r);
+            body.querySelector('#emF').value = fmtNum(bF * r);
+          });
+          body.querySelector('#emSaveBtn').addEventListener('click', async () => {
+            const name = body.querySelector('#emName').value.trim();
             if (!name) return showToast('Podaj nazwę');
             entry.name = name;
-            entry.grams = Math.max(0, parseNum(body.querySelector('#eeG').value, 0));
-            entry.kcal = Math.max(0, parseNum(body.querySelector('#eeKcal').value, 0));
-            entry.protein = Math.max(0, parseNum(body.querySelector('#eeP').value, 0));
-            entry.carbs = Math.max(0, parseNum(body.querySelector('#eeC').value, 0));
-            entry.fat = Math.max(0, parseNum(body.querySelector('#eeF').value, 0));
+            entry.grams = Math.max(0, parseNum(body.querySelector('#emGrams').value, 0));
+            entry.kcal = Math.max(0, parseNum(body.querySelector('#emKcal').value, 0));
+            entry.protein = Math.max(0, parseNum(body.querySelector('#emP').value, 0));
+            entry.carbs = Math.max(0, parseNum(body.querySelector('#emC').value, 0));
+            entry.fat = Math.max(0, parseNum(body.querySelector('#emF').value, 0));
             await saveState();
             closeModal();
             renderDietTab();
-            showToast('Zaktualizowano wpis');
+            showToast('Zapisano zmiany');
           });
         });
       }
 
       // ============================================================
-      // MODALS: WORKOUTS, TEMPLATES & EXERCISES
+      // MODALS: WORKOUT, TEMPLATES, EXERCISES
       // ============================================================
-      function renderColorPickerHTML(selectedColor) {
+      function renderColorPickerHtml(selectedColor, prefix = 'cp') {
+        const sel = String(selectedColor || PALETTE[0]).toLowerCase();
         return `
-          <div class="field">
-            <label>Kolor w kalendarzu</label>
-            <div class="palette-grid">
-              ${PALETTE.map(c => `
-                <button type="button" class="swatch-btn ${c.toLowerCase() === String(selectedColor).toLowerCase() ? 'selected' : ''}"
-                  style="background:${c};color:${getContrastText(c)}" data-swatch="${c}">
-                  ${c.toLowerCase() === String(selectedColor).toLowerCase() ? '✓' : ''}
-                </button>
-              `).join('')}
-            </div>
-            <input type="color" id="customColorInp" value="${esc(selectedColor)}" style="margin-top:6px;" />
+          <div class="palette-grid" data-cp-grid="${prefix}">
+            ${PALETTE.map(c => `
+              <button type="button" class="swatch-btn ${c.toLowerCase() === sel ? 'selected' : ''}" data-cp-color="${c}" style="background:${c};color:${getContrastText(c)};">${c.toLowerCase() === sel ? '✓' : ''}</button>
+            `).join('')}
+          </div>
+          <div class="field" style="margin-top:6px;">
+            <label>Własny kolor (hex)</label>
+            <input type="color" id="${prefix}_custom" value="${esc(selectedColor || PALETTE[0])}" />
           </div>
         `;
       }
 
-      function wireColorPicker(container, onPick) {
-        const colorInp = container.querySelector('#customColorInp');
-        container.querySelectorAll('[data-swatch]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const c = btn.dataset.swatch;
-            colorInp.value = c;
-            container.querySelectorAll('[data-swatch]').forEach(s => {
-              const sel = s === btn;
-              s.classList.toggle('selected', sel);
-              s.textContent = sel ? '✓' : '';
-            });
-            onPick(c);
+      function bindColorPicker(container, prefix, onChange) {
+        const grid = container.querySelector(`[data-cp-grid="${prefix}"]`);
+        const custom = container.querySelector(`#${prefix}_custom`);
+        const update = (color) => {
+          custom.value = color;
+          grid.querySelectorAll('[data-cp-color]').forEach(btn => {
+            const match = btn.dataset.cpColor.toLowerCase() === color.toLowerCase();
+            btn.classList.toggle('selected', match);
+            btn.textContent = match ? '✓' : '';
           });
+          onChange(color);
+        };
+        grid.querySelectorAll('[data-cp-color]').forEach(btn => {
+          btn.addEventListener('click', () => update(btn.dataset.cpColor));
         });
-        colorInp.addEventListener('input', () => {
-          const c = colorInp.value;
-          container.querySelectorAll('[data-swatch]').forEach(s => {
-            s.classList.remove('selected');
-            s.textContent = '';
-          });
-          onPick(c);
-        });
+        custom.addEventListener('input', () => update(custom.value));
       }
 
       function openNewWorkoutModal() {
@@ -2461,70 +3045,53 @@
           body.innerHTML = `
             <div class="field">
               <label>Nazwa treningu</label>
-              <input id="nwName" placeholder="np. Push, Pull, Legs, FBW..." />
+              <input id="nwName" placeholder="np. Push, Pull, Nogi, FBW" />
             </div>
-            ${renderColorPickerHTML(color)}
+            <div class="field">
+              <label>Kolor w kalendarzu</label>
+              ${renderColorPickerHtml(color, 'nw')}
+            </div>
             <label class="checkbox-row">
               <input type="checkbox" id="nwSaveTpl" checked />
-              <span>Zapisz do listy wielokrotnego użytku</span>
+              <span>Zapisz jako szablon do ponownego użycia</span>
             </label>
             <button class="btn btn-primary btn-block" id="nwCreateBtn">Utwórz trening</button>
           `;
-          wireColorPicker(body, (c) => { color = c; });
+          bindColorPicker(body, 'nw', (c) => { color = c; });
           body.querySelector('#nwCreateBtn').addEventListener('click', async () => {
             const name = body.querySelector('#nwName').value.trim();
             if (!name) return showToast('Podaj nazwę treningu');
             let templateId = null;
             if (body.querySelector('#nwSaveTpl').checked) {
               templateId = uid('tpl');
-              state.workoutTemplates.push({ id: templateId, name, color, exerciseIds: [] });
+              state.workoutTemplates.unshift({ id: templateId, name, color, exerciseIds: [] });
             }
-            ensureWorkoutsForDay(selectedDate).push({
-              id: uid('wk'),
-              templateId,
-              name,
-              color,
-              exercises: []
-            });
+            const wk = { id: uid('wk'), templateId, name, color, exercises: [] };
+            ensureWorkoutsForDay(selectedDate).push(wk);
             await saveState();
             closeModal();
             renderWorkoutTab();
-            showToast(`Utworzono: ${name}`);
+            showToast(`Utworzono trening: ${name}`);
           });
         });
       }
 
       function openEditWorkoutMetaModal(workoutId) {
-        const w = getWorkoutsForDay(selectedDate).find(x => String(x.id) === String(workoutId));
-        if (!w) return;
-        let color = w.color;
-        openModal('Edytuj nazwę i kolor', (body) => {
+        const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(workoutId));
+        if (!wk) return;
+        let color = wk.color || PALETTE[0];
+        openModal('Edytuj trening', (body) => {
           body.innerHTML = `
-            <div class="field">
-              <label>Nazwa treningu</label>
-              <input id="ewName" value="${esc(w.name)}" />
-            </div>
-            ${renderColorPickerHTML(color)}
-            ${w.templateId ? `
-              <label class="checkbox-row">
-                <input type="checkbox" id="ewSyncTpl" checked />
-                <span>Zaktualizuj też szablon i wszystkie wystąpienia w kalendarzu</span>
-              </label>
-            ` : ''}
-            <button class="btn btn-primary btn-block" id="ewSaveBtn">Zapisz</button>
+            <div class="field"><label>Nazwa treningu</label><input id="ewName" value="${esc(wk.name)}" /></div>
+            <div class="field"><label>Kolor w kalendarzu</label>${renderColorPickerHtml(color, 'ew')}</div>
+            <button class="btn btn-primary btn-block" id="ewSaveBtn">Zapisz zmiany</button>
           `;
-          wireColorPicker(body, (c) => { color = c; });
+          bindColorPicker(body, 'ew', (c) => { color = c; });
           body.querySelector('#ewSaveBtn').addEventListener('click', async () => {
             const name = body.querySelector('#ewName').value.trim();
-            if (!name) return showToast('Podaj nazwę treningu');
-            w.name = name;
-            w.color = color;
-            const syncEl = body.querySelector('#ewSyncTpl');
-            if (w.templateId && syncEl && syncEl.checked) {
-              const tpl = state.workoutTemplates.find(t => String(t.id) === String(w.templateId));
-              if (tpl) { tpl.name = name; tpl.color = color; }
-              syncTemplateAcrossLogs(w.templateId, name, color);
-            }
+            if (!name) return showToast('Podaj nazwę');
+            wk.name = name;
+            wk.color = color;
             await saveState();
             closeModal();
             renderWorkoutTab();
@@ -2533,186 +3100,131 @@
         });
       }
 
-      function syncTemplateAcrossLogs(templateId, name, color) {
-        const tid = String(templateId);
-        for (const arr of Object.values(state.workoutLogs)) {
-          if (!Array.isArray(arr)) continue;
-          for (const wk of arr) {
-            if (wk.templateId && String(wk.templateId) === tid) {
-              wk.name = name;
-              wk.color = color;
-            }
-          }
-        }
-      }
-
       function openManageTemplatesModal() {
-        openModal('Zapisane treningi (szablony)', (body) => {
-          const render = () => {
-            body.innerHTML = `
-              <button class="btn btn-primary btn-block" id="mtNewTplBtn">+ Nowy szablon treningu</button>
-              <div class="db-list">
-                ${state.workoutTemplates.length === 0 ? `<div class="empty-inline">Brak zapisanych szablonów.</div>` :
-                  state.workoutTemplates.map(tpl => `
-                    <div class="db-item">
-                      <span class="color-dot" style="background:${esc(tpl.color)}"></span>
+        openModal('Szablony treningów', (body) => {
+          body.innerHTML = `
+            <button class="btn btn-primary btn-block" id="mtNewBtn">+ Nowy szablon</button>
+            <div class="db-list">
+              ${state.workoutTemplates.length === 0 ? `<div class="empty-inline">Brak zapisanych szablonów.</div>` :
+                state.workoutTemplates.map(t => `
+                  <div class="db-item">
+                    <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+                      <span class="color-dot" style="background:${esc(t.color)}"></span>
                       <div class="db-item-main">
-                        <div class="db-item-title">${esc(tpl.name)}</div>
-                        <div class="db-item-sub">${tpl.exerciseIds.length} domyślnych ćwiczeń</div>
-                      </div>
-                      <div style="display:flex;gap:5px;flex-shrink:0;">
-                        <button class="icon-btn sm" data-edit-tpl="${esc(tpl.id)}" aria-label="Edytuj szablon">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                        </button>
-                        <button class="icon-btn sm danger" data-del-tpl="${esc(tpl.id)}" aria-label="Usuń szablon">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                        </button>
+                        <div class="db-item-title">${esc(t.name)}</div>
+                        <div class="db-item-sub">${t.exerciseIds.length} ćwiczeń</div>
                       </div>
                     </div>
-                  `).join('')}
-              </div>
-            `;
-            body.querySelector('#mtNewTplBtn').addEventListener('click', () => openTemplateEditorModal(null, openManageTemplatesModal));
-            body.querySelectorAll('[data-edit-tpl]').forEach(b => b.addEventListener('click', () => {
-              openTemplateEditorModal(b.dataset.editTpl, openManageTemplatesModal);
-            }));
-            body.querySelectorAll('[data-del-tpl]').forEach(b => b.addEventListener('click', () => {
-              const tpl = state.workoutTemplates.find(t => String(t.id) === String(b.dataset.delTpl));
-              if (!tpl) return;
-              openConfirmModal({
-                title: 'Usuń szablon',
-                message: `Usunąć szablon „${tpl.name}”? Historyczne treningi w kalendarzu zostaną zachowane z ich ostatnią nazwą i kolorem.`,
-                confirmText: 'Usuń',
-                danger: true,
-                onConfirm: async () => {
-                  state.workoutTemplates = state.workoutTemplates.filter(t => String(t.id) !== String(tpl.id));
-                  await saveState();
-                  render();
-                  renderWorkoutTab();
-                  showToast('Usunięto szablon');
-                }
-              });
-            }));
-          };
-          render();
+                    <div style="display:flex;gap:6px;flex-shrink:0;">
+                      <button class="icon-btn sm" data-mt-edit="${esc(t.id)}" aria-label="Edytuj">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                      </button>
+                      <button class="icon-btn sm danger" data-mt-del="${esc(t.id)}" aria-label="Usuń">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+            </div>
+          `;
+          body.querySelector('#mtNewBtn').addEventListener('click', () => openTemplateEditorModal(null));
+          body.querySelectorAll('[data-mt-edit]').forEach(b => b.addEventListener('click', () => openTemplateEditorModal(b.dataset.mtEdit)));
+          body.querySelectorAll('[data-mt-del]').forEach(b => b.addEventListener('click', () => {
+            const id = b.dataset.mtDel;
+            const tpl = state.workoutTemplates.find(x => String(x.id) === String(id));
+            if (!tpl) return;
+            openConfirmModal({
+              title: 'Usuń szablon',
+              message: `Czy usunąć szablon „${tpl.name}”? Zapisane już treningi w kalendarzu zostaną bez zmian.`,
+              onConfirm: async () => {
+                state.workoutTemplates = state.workoutTemplates.filter(x => String(x.id) !== String(id));
+                await saveState();
+                renderWorkoutTab();
+                openManageTemplatesModal();
+                showToast('Usunięto szablon');
+              }
+            });
+          }));
         });
       }
 
-      function openTemplateEditorModal(templateId, onDone) {
+      function openTemplateEditorModal(templateId = null) {
         const existing = templateId ? state.workoutTemplates.find(t => String(t.id) === String(templateId)) : null;
         let color = existing ? existing.color : pickNextUnusedColor();
-        let exIds = existing ? [...existing.exerciseIds] : [];
+        const selectedIds = new Set(existing ? existing.exerciseIds.map(String) : []);
 
-        openModal(existing ? 'Edytuj szablon treningu' : 'Nowy szablon treningu', (body) => {
-          const render = () => {
-            body.innerHTML = `
-              <div class="field">
-                <label>Nazwa szablonu</label>
-                <input id="teName" value="${esc(existing ? existing.name : '')}" placeholder="np. Push A" />
+        openModal(existing ? 'Edytuj szablon' : 'Nowy szablon', (body) => {
+          body.innerHTML = `
+            <div class="field"><label>Nazwa szablonu</label><input id="teName" value="${esc(existing ? existing.name : '')}" placeholder="np. Pull A" /></div>
+            <div class="field"><label>Kolor w kalendarzu</label>${renderColorPickerHtml(color, 'te')}</div>
+            <div class="field">
+              <label>Ćwiczenia w szablonie</label>
+              <div class="db-list" style="max-height:30vh;">
+                ${state.exercises.length === 0 ? `<div class="empty-inline">Brak ćwiczeń w bazie — możesz je dodać później.</div>` :
+                  state.exercises.map(ex => `
+                    <label class="checkbox-row">
+                      <input type="checkbox" data-te-ex="${esc(ex.id)}" ${selectedIds.has(String(ex.id)) ? 'checked' : ''} />
+                      <span>${esc(ex.name)} ${ex.muscle ? `<small style="color:var(--muted)">(${esc(ex.muscle)})</small>` : ''}</span>
+                    </label>
+                  `).join('')}
               </div>
-              ${renderColorPickerHTML(color)}
-              <div class="field">
-                <label>Domyślne ćwiczenia (${exIds.length})</label>
-                <div style="display:flex;flex-direction:column;gap:5px;">
-                  ${exIds.length === 0 ? `<div class="card-sub">Brak domyślnych ćwiczeń</div>` : exIds.map((id, i) => {
-                    const ex = state.exercises.find(e => String(e.id) === String(id));
-                    return `
-                      <div class="db-item" style="padding:7px 10px;">
-                        <span style="font-size:13px;font-weight:600;flex:1;">${esc(ex ? ex.name : 'Usunięte ćwiczenie')}</span>
-                        <button class="icon-btn sm" data-tup="${i}" ${i === 0 ? 'disabled style="opacity:0.35"' : ''}>↑</button>
-                        <button class="icon-btn sm" data-tdown="${i}" ${i === exIds.length - 1 ? 'disabled style="opacity:0.35"' : ''}>↓</button>
-                        <button class="icon-btn sm danger" data-trem="${i}">✕</button>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-                ${state.exercises.length > 0 ? `
-                  <select id="teAddExSel" style="margin-top:6px;">
-                    <option value="">+ Dodaj ćwiczenie z bazy...</option>
-                    ${state.exercises.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}
-                  </select>
-                ` : `<div class="card-sub">Dodaj najpierw ćwiczenia w „Baza ćwiczeń”.</div>`}
-              </div>
-              <button class="btn btn-primary btn-block" id="teSaveBtn">${existing ? 'Zapisz zmiany' : 'Utwórz szablon'}</button>
-            `;
-            wireColorPicker(body, (c) => { color = c; });
-            const sel = body.querySelector('#teAddExSel');
-            if (sel) sel.addEventListener('change', () => {
-              if (!sel.value) return;
-              exIds.push(String(sel.value));
-              render();
-            });
-            body.querySelectorAll('[data-tup]').forEach(b => b.addEventListener('click', () => {
-              const i = Number(b.dataset.tup);
-              if (i > 0) { [exIds[i - 1], exIds[i]] = [exIds[i], exIds[i - 1]]; render(); }
-            }));
-            body.querySelectorAll('[data-tdown]').forEach(b => b.addEventListener('click', () => {
-              const i = Number(b.dataset.tdown);
-              if (i < exIds.length - 1) { [exIds[i + 1], exIds[i]] = [exIds[i], exIds[i + 1]]; render(); }
-            }));
-            body.querySelectorAll('[data-trem]').forEach(b => b.addEventListener('click', () => {
-              exIds.splice(Number(b.dataset.trem), 1);
-              render();
-            }));
-            body.querySelector('#teSaveBtn').addEventListener('click', async () => {
-              const name = body.querySelector('#teName').value.trim();
-              if (!name) return showToast('Podaj nazwę szablonu');
-              if (existing) {
-                existing.name = name;
-                existing.color = color;
-                existing.exerciseIds = exIds;
-                syncTemplateAcrossLogs(existing.id, name, color);
-              } else {
-                state.workoutTemplates.push({ id: uid('tpl'), name, color, exerciseIds: exIds });
-              }
-              await saveState();
-              showToast('Zapisano szablon');
-              renderWorkoutTab();
-              if (onDone) onDone();
-              else closeModal();
-            });
-          };
-          render();
+            </div>
+            <button class="btn btn-primary btn-block" id="teSaveBtn">Zapisz szablon</button>
+          `;
+          bindColorPicker(body, 'te', (c) => { color = c; });
+          body.querySelector('#teSaveBtn').addEventListener('click', async () => {
+            const name = body.querySelector('#teName').value.trim();
+            if (!name) return showToast('Podaj nazwę szablonu');
+            const exIds = Array.from(body.querySelectorAll('[data-te-ex]:checked')).map(cb => String(cb.dataset.teEx));
+            if (existing) {
+              existing.name = name;
+              existing.color = color;
+              existing.exerciseIds = exIds;
+            } else {
+              state.workoutTemplates.unshift({ id: uid('tpl'), name, color, exerciseIds: exIds });
+            }
+            await saveState();
+            closeModal();
+            renderWorkoutTab();
+            showToast(existing ? 'Zaktualizowano szablon' : 'Utworzono szablon');
+          });
         });
       }
 
       function openAddExerciseToWorkoutModal(workoutId) {
-        const w = getWorkoutsForDay(selectedDate).find(x => String(x.id) === String(workoutId));
-        if (!w) return;
-        let mode = state.exercises.length > 0 ? 'pick' : 'new';
+        const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(workoutId));
+        if (!wk) return;
+        let mode = 'db';
         let search = '';
-        let autoFill = true;
 
-        openModal(`Dodaj ćwiczenie: ${w.name}`, (body) => {
+        openModal(`Dodaj ćwiczenie: ${wk.name}`, (body) => {
           const render = () => {
             body.innerHTML = `
               <div class="segmented">
-                <button class="seg-btn ${mode === 'pick' ? 'active' : ''}" data-m="pick">Z bazy ćwiczeń</button>
+                <button class="seg-btn ${mode === 'db' ? 'active' : ''}" data-m="db">Z bazy</button>
                 <button class="seg-btn ${mode === 'new' ? 'active' : ''}" data-m="new">Nowe ćwiczenie</button>
               </div>
-              <div id="exPickBody" style="display:flex;flex-direction:column;gap:10px;"></div>
+              <div id="axBody" style="display:flex;flex-direction:column;gap:10px;"></div>
             `;
             body.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.m; render(); }));
-            const box = body.querySelector('#exPickBody');
+            const box = body.querySelector('#axBody');
 
-            if (mode === 'pick') {
-              const list = state.exercises.filter(e => e.name.toLowerCase().includes(search.toLowerCase()));
+            if (mode === 'db') {
+              const q = search.toLowerCase();
+              const list = state.exercises.filter(e => e.name.toLowerCase().includes(q) || (e.muscle || '').toLowerCase().includes(q));
               box.innerHTML = `
-                <label class="checkbox-row">
-                  <input type="checkbox" id="afPrevChk" ${autoFill ? 'checked' : ''} />
-                  <span style="font-size:13px;">Auto-uzupełnij poprzedni wynik</span>
-                </label>
-                <input id="exModalSearch" placeholder="Szukaj ćwiczenia..." value="${esc(search)}" />
+                <label class="checkbox-row"><input type="checkbox" id="axAutoFill" checked /><span style="font-size:13px;">Auto-uzupełnij ostatnie wyniki</span></label>
+                <input id="axSearch" placeholder="Szukaj ćwiczenia..." value="${esc(search)}" />
                 <div class="db-list">
-                  ${state.exercises.length === 0 ? `<div class="empty-inline">Baza jest pusta — przełącz na „Nowe ćwiczenie”.</div>` :
+                  ${state.exercises.length === 0 ? `<div class="empty-inline">Baza ćwiczeń jest pusta. Przejdź do zakładki „Nowe ćwiczenie”.</div>` :
                     list.length === 0 ? `<div class="empty-inline">Brak wyników.</div>` :
                     list.map(ex => {
-                      const prev = findPreviousExerciseSets(ex.id, selectedDate, w.id);
+                      const prev = findPreviousExerciseSets(ex.id, selectedDate, wk.id);
                       return `
-                        <button class="db-item" data-add-ex="${esc(ex.id)}" style="text-align:left;">
+                        <button class="db-item" data-pick-ex="${esc(ex.id)}" style="text-align:left;">
                           <div class="db-item-main">
                             <div class="db-item-title">${esc(ex.name)}</div>
-                            <div class="db-item-sub">${ex.muscle ? esc(ex.muscle) + ' • ' : ''}${prev ? `Ostatnio ${prev.date}: ${esc(formatSetsShort(prev.sets))}` : 'Brak historii'}</div>
+                            <div class="db-item-sub">${ex.muscle ? esc(ex.muscle) + ' • ' : ''}${prev ? esc(formatSetsShort(prev.sets)) : 'brak historii'}</div>
                           </div>
                           <span style="color:var(--accent);font-weight:800;font-size:18px;">+</span>
                         </button>
@@ -2720,75 +3232,50 @@
                     }).join('')}
                 </div>
               `;
-              box.querySelector('#afPrevChk').addEventListener('change', (e) => { autoFill = e.target.checked; });
-              const sInp = box.querySelector('#exModalSearch');
+              const sInp = box.querySelector('#axSearch');
               sInp.addEventListener('input', () => {
                 search = sInp.value;
                 const pos = sInp.selectionStart;
                 render();
-                const next = body.querySelector('#exModalSearch');
+                const next = body.querySelector('#axSearch');
                 if (next) { next.focus(); next.setSelectionRange(pos, pos); }
               });
-              box.querySelectorAll('[data-add-ex]').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                  const ex = state.exercises.find(x => String(x.id) === String(btn.dataset.addEx));
-                  if (!ex) return;
-                  let sets = [{ id: uid('set'), weight: '', reps: '', rir: '', done: false }];
-                  if (autoFill) {
-                    const prev = findPreviousExerciseSets(ex.id, selectedDate, w.id);
-                    if (prev) {
-                      sets = prev.sets.map(s => ({ id: uid('set'), weight: s.weight, reps: s.reps, rir: s.rir, done: false }));
-                    }
-                  }
-                  w.exercises.push({
-                    instanceId: uid('exi'),
-                    exerciseId: ex.id,
-                    name: ex.name,
-                    muscle: ex.muscle,
-                    note: '',
-                    sets
-                  });
-                  await saveState();
-                  closeModal();
-                  renderWorkoutTab();
-                  showToast(`Dodano: ${ex.name}`);
-                });
-              });
+              box.querySelectorAll('[data-pick-ex]').forEach(btn => btn.addEventListener('click', async () => {
+                const ex = state.exercises.find(e => String(e.id) === String(btn.dataset.pickEx));
+                if (!ex) return;
+                const autoFill = box.querySelector('#axAutoFill').checked;
+                const prev = autoFill ? findPreviousExerciseSets(ex.id, selectedDate, wk.id) : null;
+                const sets = prev
+                  ? prev.sets.map(s => ({ id: uid('set'), weight: String(s.weight ?? ''), reps: String(s.reps ?? ''), rir: String(s.rir ?? ''), done: false }))
+                  : [{ id: uid('set'), weight: '', reps: '', rir: '', done: false }];
+                wk.exercises.push({ instanceId: uid('exi'), exerciseId: ex.id, name: ex.name, muscle: ex.muscle, note: ex.note, sets });
+                await saveState();
+                closeModal();
+                renderWorkoutTab();
+                showToast(prev ? 'Dodano z poprzednimi wynikami' : 'Dodano ćwiczenie');
+              }));
             } else {
               box.innerHTML = `
-                <div class="field"><label>Nazwa ćwiczenia</label><input id="nxName" placeholder="np. Wyciskanie hantli" /></div>
-                <div class="field">
-                  <label>Partia (opcjonalnie)</label>
-                  <select id="nxMuscle">
-                    <option value="">— brak —</option>
-                    ${MUSCLE_GROUPS.map(m => `<option value="${m}">${m}</option>`).join('')}
-                  </select>
+                <div class="field"><label>Nazwa ćwiczenia</label><input id="nxName" placeholder="np. Wyciskanie sztangi" /></div>
+                <div class="field"><label>Partia mięśniowa (opcjonalnie)</label>
+                  <select id="nxMuscle"><option value="">—</option>${MUSCLE_GROUPS.map(m => `<option value="${m}">${m}</option>`).join('')}</select>
                 </div>
-                <div class="field"><label>Notatka (opcjonalnie)</label><input id="nxNote" placeholder="Wskazówki..." /></div>
-                <button class="btn btn-primary btn-block" id="nxSaveBtn">Utwórz i dodaj do treningu</button>
+                <div class="field"><label>Notatka (opcjonalnie)</label><input id="nxNote" placeholder="np. Pauza 1s na dole" /></div>
+                <button class="btn btn-primary btn-block" id="nxAddBtn">Utwórz i dodaj do treningu</button>
               `;
-              box.querySelector('#nxSaveBtn').addEventListener('click', async () => {
+              box.querySelector('#nxAddBtn').addEventListener('click', async () => {
                 const name = box.querySelector('#nxName').value.trim();
                 if (!name) return showToast('Podaj nazwę ćwiczenia');
-                const ex = {
-                  id: uid('ex'),
-                  name,
-                  muscle: box.querySelector('#nxMuscle').value,
-                  note: box.querySelector('#nxNote').value.trim()
-                };
+                const ex = { id: uid('ex'), name, muscle: box.querySelector('#nxMuscle').value, note: box.querySelector('#nxNote').value.trim() };
                 state.exercises.unshift(ex);
-                w.exercises.push({
-                  instanceId: uid('exi'),
-                  exerciseId: ex.id,
-                  name: ex.name,
-                  muscle: ex.muscle,
-                  note: '',
+                wk.exercises.push({
+                  instanceId: uid('exi'), exerciseId: ex.id, name: ex.name, muscle: ex.muscle, note: ex.note,
                   sets: [{ id: uid('set'), weight: '', reps: '', rir: '', done: false }]
                 });
                 await saveState();
                 closeModal();
                 renderWorkoutTab();
-                showToast(`Utworzono i dodano: ${name}`);
+                showToast('Dodano ćwiczenie');
               });
             }
           };
@@ -2798,24 +3285,20 @@
 
       function openExerciseEditorModal(exerciseId = null) {
         const existing = exerciseId ? state.exercises.find(e => String(e.id) === String(exerciseId)) : null;
-        openModal(existing ? 'Edytuj ćwiczenie' : 'Nowe ćwiczenie w bazie', (body) => {
+        openModal(existing ? 'Edytuj ćwiczenie' : 'Nowe ćwiczenie', (body) => {
           body.innerHTML = `
-            <div class="field"><label>Nazwa ćwiczenia</label><input id="eeExName" value="${esc(existing ? existing.name : '')}" /></div>
-            <div class="field">
-              <label>Partia (opcjonalnie)</label>
-              <select id="eeExMuscle">
-                <option value="">— brak —</option>
-                ${MUSCLE_GROUPS.map(m => `<option value="${m}" ${existing && existing.muscle === m ? 'selected' : ''}>${m}</option>`).join('')}
-              </select>
+            <div class="field"><label>Nazwa ćwiczenia</label><input id="eeName" value="${esc(existing ? existing.name : '')}" placeholder="np. Przysiad ze sztangą" /></div>
+            <div class="field"><label>Partia mięśniowa</label>
+              <select id="eeMuscle"><option value="">—</option>${MUSCLE_GROUPS.map(m => `<option value="${m}" ${existing && existing.muscle === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
             </div>
-            <div class="field"><label>Notatka (opcjonalnie)</label><input id="eeExNote" value="${esc(existing ? existing.note : '')}" /></div>
-            <button class="btn btn-primary btn-block" id="eeExSave">${existing ? 'Zapisz zmiany' : 'Dodaj do bazy'}</button>
+            <div class="field"><label>Notatka</label><input id="eeNote" value="${esc(existing ? existing.note : '')}" placeholder="opcjonalnie" /></div>
+            <button class="btn btn-primary btn-block" id="eeSaveBtn">Zapisz</button>
           `;
-          body.querySelector('#eeExSave').addEventListener('click', async () => {
-            const name = body.querySelector('#eeExName').value.trim();
+          body.querySelector('#eeSaveBtn').addEventListener('click', async () => {
+            const name = body.querySelector('#eeName').value.trim();
             if (!name) return showToast('Podaj nazwę ćwiczenia');
-            const muscle = body.querySelector('#eeExMuscle').value;
-            const note = body.querySelector('#eeExNote').value.trim();
+            const muscle = body.querySelector('#eeMuscle').value;
+            const note = body.querySelector('#eeNote').value.trim();
             if (existing) {
               existing.name = name;
               existing.muscle = muscle;
@@ -2826,265 +3309,308 @@
             await saveState();
             closeModal();
             renderWorkoutTab();
-            showToast(existing ? 'Zaktualizowano ćwiczenie' : 'Dodano ćwiczenie');
+            showToast(existing ? 'Zaktualizowano ćwiczenie' : 'Dodano do bazy');
           });
         });
       }
 
       // ============================================================
-      // GLOBAL EVENT DELEGATION (CLICK + INPUT + CHANGE)
+      // GLOBAL EVENT DELEGATION (click)
       // ============================================================
-      document.addEventListener('click', async (event) => {
-        const target = event.target.closest('[data-action]');
-        if (!target) return;
-        const action = target.dataset.action;
+      document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
 
-        if (action === 'close-modal') {
-          closeModal();
-        } else if (action === 'prev-day') {
+        if (action === 'close-modal') { closeModal(); return; }
+
+        if (action === 'prev-day') {
           selectedDate = addDays(selectedDate, -1);
           calendarCursor = parseDateKey(selectedDate);
           renderAll();
-        } else if (action === 'next-day') {
+          return;
+        }
+        if (action === 'next-day') {
           selectedDate = addDays(selectedDate, 1);
           calendarCursor = parseDateKey(selectedDate);
           renderAll();
-        } else if (action === 'go-today') {
+          return;
+        }
+        if (action === 'go-today') {
           selectedDate = toDateKey(new Date());
           calendarCursor = parseDateKey(selectedDate);
           renderAll();
-        } else if (action === 'go-tab') {
-          activeTab = target.dataset.tab;
+          return;
+        }
+        if (action === 'go-tab') {
+          activeTab = btn.dataset.tab;
           if (activeTab === 'calendar') calendarCursor = parseDateKey(selectedDate);
           renderAll();
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        } else if (action === 'set-diet-sub') {
-          dietSub = target.dataset.sub;
+          return;
+        }
+        if (action === 'set-diet-sub') { dietSub = btn.dataset.sub; renderDietTab(); return; }
+        if (action === 'set-workout-sub') { workoutSub = btn.dataset.sub; renderWorkoutTab(); return; }
+        if (action === 'set-food-filter') {
+          foodFilterOnlyBarcode = btn.dataset.filter === 'barcode';
           renderDietTab();
-        } else if (action === 'set-workout-sub') {
-          workoutSub = target.dataset.sub;
-          renderWorkoutTab();
+          return;
         }
 
-        // Diet actions
-        else if (action === 'open-add-meal') {
-          openAddMealModal(target.dataset.mealId);
-        } else if (action === 'edit-meal-entry') {
-          openEditMealEntryModal(target.dataset.mealId, target.dataset.entryId);
-        } else if (action === 'delete-meal-entry') {
-          const mealId = target.dataset.mealId;
-          const entryId = String(target.dataset.entryId);
+        // Calendar
+        if (action === 'cal-prev-month') {
+          calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() - 1, 1);
+          renderCalendarTab();
+          return;
+        }
+        if (action === 'cal-next-month') {
+          calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + 1, 1);
+          renderCalendarTab();
+          return;
+        }
+        if (action === 'cal-pick-date') {
+          selectedDate = btn.dataset.date;
+          renderHeader();
+          renderCalendarTab();
+          return;
+        }
+
+        // Diet & Scanner actions
+        if (action === 'open-scanner-meal') {
+          openBarcodeScannerModal({ mode: 'meal', defaultMealId: btn.dataset.mealId || 'breakfast' });
+          return;
+        }
+        if (action === 'open-scanner-repo') {
+          openBarcodeScannerModal({
+            mode: 'repo',
+            onRepoScanned: ({ code, off }) => {
+              const prefill = off && off.found ? off.product : { barcode: code, name: '', baseGrams: 100, kcal: 0, protein: 0, carbs: 0, fat: 0 };
+              openFoodEditorModal(null, prefill);
+            }
+          });
+          return;
+        }
+        if (action === 'open-add-meal') { openAddMealModal(btn.dataset.mealId); return; }
+        if (action === 'edit-meal-entry') { openEditMealEntryModal(btn.dataset.mealId, btn.dataset.entryId); return; }
+        if (action === 'delete-meal-entry') {
+          const mealId = btn.dataset.mealId;
+          const entryId = String(btn.dataset.entryId);
+          const day = ensureDietDay(selectedDate);
+          const found = (day[mealId] || []).find(it => String(it.id) === entryId);
+          if (!found) return;
           openConfirmModal({
             title: 'Usuń wpis',
-            message: 'Czy na pewno chcesz usunąć ten wpis z posiłku?',
-            confirmText: 'Usuń',
-            danger: true,
+            message: `Usunąć „${found.name}” z posiłku?`,
             onConfirm: async () => {
-              const day = ensureDietDay(selectedDate);
-              day[mealId] = day[mealId].filter(x => String(x.id) !== entryId);
+              day[mealId] = (day[mealId] || []).filter(it => String(it.id) !== entryId);
               await saveState();
               renderDietTab();
               showToast('Usunięto wpis');
             }
           });
-        } else if (action === 'open-food-editor') {
-          openFoodEditorModal(target.dataset.foodId || null);
-        } else if (action === 'delete-food-db') {
-          const foodId = String(target.dataset.foodId);
-          const f = state.foods.find(x => String(x.id) === foodId);
+          return;
+        }
+        if (action === 'open-food-editor') { openFoodEditorModal(btn.dataset.foodId || null); return; }
+        if (action === 'delete-food-db') {
+          const id = String(btn.dataset.foodId);
+          const f = state.foods.find(x => String(x.id) === id);
+          if (!f) return;
           openConfirmModal({
             title: 'Usuń produkt z bazy',
-            message: `Usunąć „${f ? f.name : 'produkt'}” z bazy posiłków?`,
-            confirmText: 'Usuń',
-            danger: true,
+            message: `Usunąć „${f.name}” z bazy posiłków?`,
             onConfirm: async () => {
-              state.foods = state.foods.filter(x => String(x.id) !== foodId);
+              state.foods = state.foods.filter(x => String(x.id) !== id);
               await saveState();
               renderDietTab();
-              showToast('Usunięto z bazy');
+              showToast('Usunięto produkt');
             }
           });
+          return;
         }
 
         // Workout & Template actions
-        else if (action === 'open-new-workout') {
-          openNewWorkoutModal();
-        } else if (action === 'open-manage-templates') {
-          openManageTemplatesModal();
-        } else if (action === 'apply-template') {
-          const tpl = state.workoutTemplates.find(t => String(t.id) === String(target.dataset.templateId));
+        if (action === 'open-new-workout') { openNewWorkoutModal(); return; }
+        if (action === 'open-manage-templates') { openManageTemplatesModal(); return; }
+        if (action === 'open-template-editor') { openTemplateEditorModal(btn.dataset.templateId || null); return; }
+        if (action === 'delete-template') {
+          const id = String(btn.dataset.templateId);
+          const tpl = state.workoutTemplates.find(t => String(t.id) === id);
           if (!tpl) return;
-          const autoFillEl = document.getElementById('reuseAutoFillChk');
-          const autoFill = autoFillEl ? autoFillEl.checked : true;
-          const newWkId = uid('wk');
-
-          const exercises = tpl.exerciseIds.map(exId => {
-            const lib = state.exercises.find(e => String(e.id) === String(exId));
-            if (!lib) return null;
-            let sets = [{ id: uid('set'), weight: '', reps: '', rir: '', done: false }];
-            if (autoFill) {
-              const prev = findPreviousExerciseSets(lib.id, selectedDate, newWkId);
-              if (prev) sets = prev.sets.map(s => ({ id: uid('set'), weight: s.weight, reps: s.reps, rir: s.rir, done: false }));
+          openConfirmModal({
+            title: 'Usuń szablon',
+            message: `Usunąć szablon „${tpl.name}”? Zapisane już treningi w kalendarzu zostaną bez zmian.`,
+            onConfirm: async () => {
+              state.workoutTemplates = state.workoutTemplates.filter(t => String(t.id) !== id);
+              await saveState();
+              renderWorkoutTab();
+              showToast('Usunięto szablon');
             }
-            return { instanceId: uid('exi'), exerciseId: lib.id, name: lib.name, muscle: lib.muscle, note: '', sets };
-          }).filter(Boolean);
-
-          ensureWorkoutsForDay(selectedDate).push({
-            id: newWkId,
-            templateId: tpl.id,
-            name: tpl.name,
-            color: tpl.color,
-            exercises
           });
+          return;
+        }
+        if (action === 'edit-workout-meta') { openEditWorkoutMetaModal(btn.dataset.workoutId); return; }
+        if (action === 'open-add-ex-to-workout') { openAddExerciseToWorkoutModal(btn.dataset.workoutId); return; }
+        if (action === 'open-exercise-editor') { openExerciseEditorModal(btn.dataset.exerciseId || null); return; }
+
+        if (action === 'apply-template') {
+          const tpl = state.workoutTemplates.find(t => String(t.id) === String(btn.dataset.templateId));
+          if (!tpl) return;
+          const chk = document.getElementById('reuseAutoFillChk');
+          const autoFill = chk ? chk.checked : true;
+          const exercises = tpl.exerciseIds.map(eid => {
+            const def = state.exercises.find(e => String(e.id) === String(eid));
+            if (!def) return null;
+            const prev = autoFill ? findPreviousExerciseSets(def.id, selectedDate) : null;
+            const sets = prev
+              ? prev.sets.map(s => ({ id: uid('set'), weight: String(s.weight ?? ''), reps: String(s.reps ?? ''), rir: String(s.rir ?? ''), done: false }))
+              : [{ id: uid('set'), weight: '', reps: '', rir: '', done: false }];
+            return { instanceId: uid('exi'), exerciseId: def.id, name: def.name, muscle: def.muscle, note: def.note, sets };
+          }).filter(Boolean);
+          ensureWorkoutsForDay(selectedDate).push({ id: uid('wk'), templateId: tpl.id, name: tpl.name, color: tpl.color, exercises });
           await saveState();
           renderWorkoutTab();
           showToast(`Dodano trening: ${tpl.name}`);
-        } else if (action === 'edit-workout-meta') {
-          openEditWorkoutMetaModal(target.dataset.workoutId);
-        } else if (action === 'save-workout-as-template') {
-          const w = getWorkoutsForDay(selectedDate).find(x => String(x.id) === String(target.dataset.workoutId));
-          if (!w) return;
-          const exIds = (w.exercises || []).map(e => String(e.exerciseId)).filter(Boolean);
-          if (w.templateId) {
-            const tpl = state.workoutTemplates.find(t => String(t.id) === String(w.templateId));
-            if (tpl) {
-              tpl.name = w.name;
-              tpl.color = w.color;
-              tpl.exerciseIds = exIds;
-              syncTemplateAcrossLogs(tpl.id, tpl.name, tpl.color);
-              await saveState();
-              renderWorkoutTab();
-              showToast('Zaktualizowano szablon');
-              return;
-            }
+          return;
+        }
+
+        if (action === 'save-workout-as-template') {
+          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(btn.dataset.workoutId));
+          if (!wk) return;
+          const exIds = wk.exercises.map(ex => String(ex.exerciseId)).filter(Boolean);
+          const existingTpl = wk.templateId ? state.workoutTemplates.find(t => String(t.id) === String(wk.templateId)) : null;
+          if (existingTpl) {
+            existingTpl.name = wk.name;
+            existingTpl.color = wk.color;
+            existingTpl.exerciseIds = exIds;
+            await saveState();
+            showToast('Zaktualizowano szablon');
+          } else {
+            const tid = uid('tpl');
+            state.workoutTemplates.unshift({ id: tid, name: wk.name, color: wk.color, exerciseIds: exIds });
+            wk.templateId = tid;
+            await saveState();
+            renderWorkoutTab();
+            showToast('Zapisano jako szablon');
           }
-          const tplId = uid('tpl');
-          w.templateId = tplId;
-          state.workoutTemplates.push({ id: tplId, name: w.name, color: w.color, exerciseIds: exIds });
-          await saveState();
-          renderWorkoutTab();
-          showToast('Zapisano jako szablon');
-        } else if (action === 'delete-workout') {
-          const workoutId = String(target.dataset.workoutId);
-          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === workoutId);
+          return;
+        }
+
+        if (action === 'delete-workout') {
+          const wkId = String(btn.dataset.workoutId);
+          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === wkId);
           if (!wk) return;
           openConfirmModal({
             title: 'Usuń trening',
-            message: `Usunąć trening „${wk.name}” z dnia ${selectedDate}?`,
-            confirmText: 'Usuń',
-            danger: true,
+            message: `Usunąć cały trening „${wk.name}” z dnia ${selectedDate}?`,
             onConfirm: async () => {
-              state.workoutLogs[selectedDate] = getWorkoutsForDay(selectedDate).filter(w => String(w.id) !== workoutId);
+              state.workoutLogs[selectedDate] = getWorkoutsForDay(selectedDate).filter(w => String(w.id) !== wkId);
               if (state.workoutLogs[selectedDate].length === 0) delete state.workoutLogs[selectedDate];
               await saveState();
               renderWorkoutTab();
               showToast('Usunięto trening');
             }
           });
-        } else if (action === 'open-add-ex-to-workout') {
-          openAddExerciseToWorkoutModal(target.dataset.workoutId);
-        } else if (action === 'delete-ex-instance') {
-          const workoutId = String(target.dataset.workoutId);
-          const instanceId = String(target.dataset.exInstanceId);
-          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === workoutId);
+          return;
+        }
+
+        if (action === 'delete-ex-instance') {
+          const wkId = String(btn.dataset.workoutId);
+          const exInstId = String(btn.dataset.exInstanceId);
+          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === wkId);
           if (!wk) return;
-          const ex = (wk.exercises || []).find(e => String(e.instanceId) === instanceId);
+          const ex = wk.exercises.find(x => String(x.instanceId) === exInstId);
           if (!ex) return;
           openConfirmModal({
             title: 'Usuń ćwiczenie',
-            message: `Usunąć „${ex.name}” z treningu „${wk.name}”?`,
-            confirmText: 'Usuń',
-            danger: true,
+            message: `Usunąć „${ex.name}” z tego treningu?`,
             onConfirm: async () => {
-              wk.exercises = wk.exercises.filter(e => String(e.instanceId) !== instanceId);
+              wk.exercises = wk.exercises.filter(x => String(x.instanceId) !== exInstId);
               await saveState();
               renderWorkoutTab();
               showToast('Usunięto ćwiczenie');
             }
           });
-        } else if (action === 'move-ex-up' || action === 'move-ex-down') {
-          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(target.dataset.workoutId));
+          return;
+        }
+
+        if (action === 'move-ex-up' || action === 'move-ex-down') {
+          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(btn.dataset.workoutId));
           if (!wk) return;
-          const i = wk.exercises.findIndex(e => String(e.instanceId) === String(target.dataset.exInstanceId));
-          if (i === -1) return;
-          if (action === 'move-ex-up' && i > 0) {
-            [wk.exercises[i - 1], wk.exercises[i]] = [wk.exercises[i], wk.exercises[i - 1]];
-          } else if (action === 'move-ex-down' && i < wk.exercises.length - 1) {
-            [wk.exercises[i + 1], wk.exercises[i]] = [wk.exercises[i], wk.exercises[i + 1]];
-          }
+          const idx = wk.exercises.findIndex(x => String(x.instanceId) === String(btn.dataset.exInstanceId));
+          if (idx < 0) return;
+          const target = action === 'move-ex-up' ? idx - 1 : idx + 1;
+          if (target < 0 || target >= wk.exercises.length) return;
+          [wk.exercises[idx], wk.exercises[target]] = [wk.exercises[target], wk.exercises[idx]];
           await saveState();
           renderWorkoutTab();
-        } else if (action === 'add-set') {
-          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(target.dataset.workoutId));
+          return;
+        }
+
+        if (action === 'add-set') {
+          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(btn.dataset.workoutId));
           if (!wk) return;
-          const ex = wk.exercises.find(e => String(e.instanceId) === String(target.dataset.exInstanceId));
+          const ex = wk.exercises.find(x => String(x.instanceId) === String(btn.dataset.exInstanceId));
           if (!ex) return;
           const last = ex.sets[ex.sets.length - 1];
           ex.sets.push({
             id: uid('set'),
-            weight: last ? last.weight : '',
-            reps: last ? last.reps : '',
-            rir: last ? last.rir : '',
+            weight: last ? String(last.weight ?? '') : '',
+            reps: last ? String(last.reps ?? '') : '',
+            rir: last ? String(last.rir ?? '') : '',
             done: false
           });
           await saveState();
           renderWorkoutTab();
-        } else if (action === 'delete-set') {
-          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(target.dataset.workoutId));
+          return;
+        }
+
+        if (action === 'delete-set') {
+          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(btn.dataset.workoutId));
           if (!wk) return;
-          const ex = wk.exercises.find(e => String(e.instanceId) === String(target.dataset.exInstanceId));
+          const ex = wk.exercises.find(x => String(x.instanceId) === String(btn.dataset.exInstanceId));
           if (!ex) return;
-          ex.sets = ex.sets.filter(s => String(s.id) !== String(target.dataset.setId));
+          ex.sets = ex.sets.filter(s => String(s.id) !== String(btn.dataset.setId));
           await saveState();
           renderWorkoutTab();
-        } else if (action === 'pull-prev-sets') {
-          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(target.dataset.workoutId));
+          showToast('Usunięto serię');
+          return;
+        }
+
+        if (action === 'pull-prev-sets') {
+          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(btn.dataset.workoutId));
           if (!wk) return;
-          const ex = wk.exercises.find(e => String(e.instanceId) === String(target.dataset.exInstanceId));
+          const ex = wk.exercises.find(x => String(x.instanceId) === String(btn.dataset.exInstanceId));
           if (!ex) return;
           const prev = findPreviousExerciseSets(ex.exerciseId, selectedDate, wk.id);
-          if (!prev) {
-            showToast('Brak wcześniejszej historii dla tego ćwiczenia');
-            return;
-          }
-          ex.sets = prev.sets.map(s => ({ id: uid('set'), weight: s.weight, reps: s.reps, rir: s.rir, done: false }));
+          if (!prev) { showToast('Brak wcześniejszych wyników'); return; }
+          ex.sets = prev.sets.map(s => ({ id: uid('set'), weight: String(s.weight ?? ''), reps: String(s.reps ?? ''), rir: String(s.rir ?? ''), done: false }));
           await saveState();
           renderWorkoutTab();
-          showToast(`Zaciągnięto wynik z ${prev.date}`);
-        } else if (action === 'open-exercise-editor') {
-          openExerciseEditorModal(target.dataset.exerciseId || null);
-        } else if (action === 'delete-exercise-db') {
-          const exId = String(target.dataset.exerciseId);
-          const ex = state.exercises.find(e => String(e.id) === exId);
+          showToast(`Pobrano wyniki z ${prev.date}`);
+          return;
+        }
+
+        if (action === 'delete-exercise-db') {
+          const id = String(btn.dataset.exerciseId);
+          const ex = state.exercises.find(x => String(x.id) === id);
+          if (!ex) return;
           openConfirmModal({
             title: 'Usuń ćwiczenie z bazy',
-            message: `Usunąć „${ex ? ex.name : 'ćwiczenie'}” z bazy?`,
-            confirmText: 'Usuń',
-            danger: true,
+            message: `Usunąć „${ex.name}” z bazy ćwiczeń?`,
             onConfirm: async () => {
-              state.exercises = state.exercises.filter(e => String(e.id) !== exId);
+              state.exercises = state.exercises.filter(x => String(x.id) !== id);
+              state.workoutTemplates.forEach(t => {
+                t.exerciseIds = t.exerciseIds.filter(eid => String(eid) !== id);
+              });
               await saveState();
               renderWorkoutTab();
-              showToast('Usunięto z bazy');
+              showToast('Usunięto ćwiczenie');
             }
           });
+          return;
         }
 
-        // Calendar actions
-        else if (action === 'cal-prev-month') {
-          calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() - 1, 1, 12);
-          renderCalendarTab();
-        } else if (action === 'cal-next-month') {
-          calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + 1, 1, 12);
-          renderCalendarTab();
-        } else if (action === 'cal-pick-date') {
-          selectedDate = target.dataset.date;
-          renderHeader();
-          renderCalendarTab();
-        }
-
-        // Settings actions
-        else if (action === 'save-goals') {
+        // Settings
+        if (action === 'save-goals') {
           state.goals = {
             kcal: Math.max(100, parseNum(document.getElementById('goalKcal').value, 2200)),
             protein: Math.max(0, parseNum(document.getElementById('goalProtein').value, 150)),
@@ -3092,115 +3618,115 @@
             fat: Math.max(0, parseNum(document.getElementById('goalFat').value, 70))
           };
           await saveState();
-          showToast('Zapisano dzienne cele');
-        } else if (action === 'export-json') {
-          try {
-            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `dailyslop-backup-${toDateKey(new Date())}.json`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
-            showToast('Wyeksportowano kopię JSON');
-          } catch (_) {
-            showToast('Błąd eksportu JSON');
-          }
-        } else if (action === 'clear-all-data') {
+          showToast('Zapisano cele');
+          return;
+        }
+
+        if (action === 'export-json') {
+          const payload = { ...state, app: APP_NAME, exportedAt: new Date().toISOString() };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `daily-slop-backup-${toDateKey(new Date())}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('Wyeksportowano kopię Daily Slop');
+          return;
+        }
+
+        if (action === 'clear-all-data') {
           openConfirmModal({
             title: 'Wyczyść wszystkie dane',
-            message: 'Spowoduje to trwałe usunięcie wszystkich wpisów diety, treningów, szablonów oraz baz produktów i ćwiczeń. Kontynuować?',
-            confirmText: 'Wyczyść wszystko',
-            danger: true,
+            message: 'Spowoduje to trwałe usunięcie wszystkich wpisów diety, bazy produktów, ćwiczeń, szablonów i treningów w Daily Slop.',
+            confirmText: 'Wyczyść',
             onConfirm: async () => {
               state = createEmptyState();
               await saveState();
               renderAll();
-              showToast('Wyczyszczono wszystkie dane');
+              showToast('Dane zostały wyczyszczone');
             }
           });
+          return;
         }
       });
 
-      // Live set inputs WITHOUT full DOM re-render (keeps iOS keyboard focus)
-      document.addEventListener('input', (event) => {
-        const t = event.target;
-        if (t.id === 'foodBaseSearch') {
-          foodSearchQuery = t.value;
-          const pos = t.selectionStart;
-          renderFoodsBase(document.getElementById('dietContent'));
+      // Debounced input handler for workout sets (no re-render so iOS keyboard stays open)
+      document.addEventListener('input', (e) => {
+        const el = e.target;
+        if (el.id === 'foodBaseSearch') {
+          foodSearchQuery = el.value;
+          const pos = el.selectionStart;
+          renderDietTab();
           const next = document.getElementById('foodBaseSearch');
           if (next) { next.focus(); next.setSelectionRange(pos, pos); }
           return;
         }
-        if (t.id === 'exerciseBaseSearch') {
-          exerciseSearchQuery = t.value;
-          const pos = t.selectionStart;
-          renderExercisesBase(document.getElementById('workoutContent'));
+        if (el.id === 'exerciseBaseSearch') {
+          exerciseSearchQuery = el.value;
+          const pos = el.selectionStart;
+          renderWorkoutTab();
           const next = document.getElementById('exerciseBaseSearch');
           if (next) { next.focus(); next.setSelectionRange(pos, pos); }
           return;
         }
-        if (!t.dataset || !t.dataset.setInput || t.dataset.setInput === 'done') return;
-        const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(t.dataset.workoutId));
+        const field = el.dataset && el.dataset.setInput;
+        if (!field || field === 'done') return;
+        const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(el.dataset.workoutId));
         if (!wk) return;
-        const ex = wk.exercises.find(e => String(e.instanceId) === String(t.dataset.exInstanceId));
+        const ex = wk.exercises.find(x => String(x.instanceId) === String(el.dataset.exInstanceId));
         if (!ex) return;
-        const s = ex.sets.find(item => String(item.id) === String(t.dataset.setId));
+        const s = ex.sets.find(x => String(x.id) === String(el.dataset.setId));
         if (!s) return;
-        s[t.dataset.setInput] = t.value;
+        s[field] = el.value;
         scheduleSave();
       });
 
-      document.addEventListener('change', async (event) => {
-        const t = event.target;
-        if (t.id === 'importJsonFile') {
-          const file = t.files && t.files[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            try {
-              const parsed = JSON.parse(String(reader.result));
-              if (!parsed || typeof parsed !== 'object') throw new Error('Invalid');
-              openConfirmModal({
-                title: 'Import kopii JSON',
-                message: 'Import nadpisze wszystkie obecne dane w aplikacji. Kontynuować?',
-                confirmText: 'Importuj',
-                danger: false,
-                onConfirm: async () => {
-                  state = normalizeState(parsed);
-                  await saveState();
-                  renderAll();
-                  showToast('Zaimportowano kopię JSON');
-                }
-              });
-            } catch (_) {
-              showToast('Nieprawidłowy plik JSON');
-            }
-            t.value = '';
-          };
-          reader.readAsText(file);
+      document.addEventListener('change', async (e) => {
+        const el = e.target;
+        if (el.dataset && el.dataset.setInput === 'done') {
+          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(el.dataset.workoutId));
+          if (!wk) return;
+          const ex = wk.exercises.find(x => String(x.instanceId) === String(el.dataset.exInstanceId));
+          if (!ex) return;
+          const s = ex.sets.find(x => String(x.id) === String(el.dataset.setId));
+          if (!s) return;
+          s.done = Boolean(el.checked);
+          const row = el.closest('[data-set-row]');
+          if (row) row.classList.toggle('done', s.done);
+          scheduleSave();
           return;
         }
-
-        if (t.dataset && t.dataset.setInput === 'done') {
-          const wk = getWorkoutsForDay(selectedDate).find(w => String(w.id) === String(t.dataset.workoutId));
-          if (!wk) return;
-          const ex = wk.exercises.find(e => String(e.instanceId) === String(t.dataset.exInstanceId));
-          if (!ex) return;
-          const s = ex.sets.find(item => String(item.id) === String(t.dataset.setId));
-          if (!s) return;
-          s.done = t.checked;
-          const row = t.closest('.set-row');
-          if (row) row.classList.toggle('done', s.done);
-          await saveState();
+        if (el.id === 'importJsonFile') {
+          const file = el.files && el.files[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            const normalized = normalizeState(parsed);
+            openConfirmModal({
+              title: 'Import kopii zapasowej',
+              message: `Zastąpić obecne dane w Daily Slop plikiem „${file.name}” (${normalized.foods.length} produktów, ${normalized.exercises.length} ćwiczeń, ${normalized.workoutTemplates.length} szablonów)?`,
+              confirmText: 'Importuj',
+              danger: false,
+              onConfirm: async () => {
+                state = normalized;
+                await saveState();
+                renderAll();
+                showToast('Zaimportowano kopię Daily Slop');
+              }
+            });
+          } catch (_) {
+            showToast('Nieprawidłowy plik JSON');
+          }
+          el.value = '';
         }
       });
 
       // ============================================================
-      // INIT
+      // BOOTSTRAP
       // ============================================================
       (async () => {
         state = await loadState();
