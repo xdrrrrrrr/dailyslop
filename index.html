@@ -10,7 +10,6 @@
   <title>Daily Slop</title>
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230b1020'/%3E%3Crect x='14' y='14' width='152' height='152' rx='30' fill='%23131b31' stroke='%2338bdf8' stroke-width='4'/%3E%3Ctext x='90' y='108' font-family='-apple-system,Arial,sans-serif' font-size='56' font-weight='800' fill='%2338bdf8' text-anchor='middle'%3EDS%3C/text%3E%3Ccircle cx='90' cy='42' r='8' fill='%2322c55e'/%3E%3C/svg%3E" />
   <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Daily%20Slop%22%2C%22short_name%22%3A%22Daily%20Slop%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b1020%22%2C%22theme_color%22%3A%22%230b1020%22%7D" />
-  <script src="https://unpkg.com/html5-qrcode" defer></script>
   <style>
     :root {
       --bg: #0b1020;
@@ -432,10 +431,11 @@
     .entry-kcal { font-size: 13px; font-weight: 700; margin-right: 2px; white-space: nowrap; }
 
     /* Barcode Scanner */
-    .scanner-reader-wrap {
+    .scanner-video-wrap {
       position: relative;
       width: 100%;
       min-height: 220px;
+      max-height: 320px;
       background: #060913;
       border: 1px solid var(--border-strong);
       border-radius: 14px;
@@ -445,22 +445,123 @@
       justify-content: center;
     }
 
-    #barcode-reader {
+    #scannerVideo {
       width: 100%;
+      height: auto;
       min-height: 220px;
-    }
-
-    #barcode-reader video {
-      width: 100% !important;
-      height: auto !important;
-      max-height: 300px;
+      max-height: 320px;
       object-fit: cover;
-      border-radius: 12px;
       display: block;
+      background: #060913;
     }
 
-    #barcode-reader img {
-      display: none !important;
+    .scanner-reticle {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scanner-reticle-box {
+      width: 82%;
+      height: 44%;
+      border: 2px solid rgba(56, 189, 248, 0.9);
+      border-radius: 12px;
+      box-shadow: 0 0 0 999px rgba(6, 9, 19, 0.42);
+      position: relative;
+    }
+
+    .scanner-reticle-line {
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      top: 50%;
+      height: 2px;
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+      transform: translateY(-50%);
+    }
+
+    .scanner-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px;
+      text-align: center;
+      color: var(--muted);
+      background: #060913;
+      font-size: 13px;
+    }
+
+    .scanner-thumb-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+
+    .scanner-thumb {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(56, 189, 248, 0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    details.scanner-diag {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    details.scanner-diag summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details.scanner-diag summary::-webkit-details-marker { display: none; }
+
+    .diag-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 10px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
     }
 
     .warn-box {
@@ -1522,21 +1623,34 @@
       let exerciseSearchQuery = '';
 
       // Barcode scanner runtime state
-      let html5QrcodeInstance = null;
+      let scannerStream = null;
+      let scannerTimer = null;
       let isScannerRunning = false;
       let isHandlingScan = false;
       let activeScannerSessionId = 0;
+      let currentFacingMode = 'environment';
+      let currentDeviceId = null;
+      let videoDevices = [];
+      let torchEnabled = false;
+      let zxingLoadPromise = null;
+      let zxingReader = null;
+      let nativeDetector = null;
+      let nativeDetectorChecked = false;
 
-      // ============================================================
-      // UI HELPERS: TOAST, MODAL, CUSTOM CONFIRM
-      // ============================================================
-      let toastTimer = null;
-      function showToast(msg) {
-        const el = document.getElementById('toast');
-        el.textContent = msg;
-        el.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+      const scannerDiag = {
+        barcodeDetector: 'sprawdzanie…',
+        zxing: 'niezaładowany',
+        pureJs: 'gotowy (offline)',
+        lastRes: '—',
+        attempts: 0,
+        lastError: 'brak',
+        lastEngine: '—'
+      };
+      let onDiagUpdate = null;
+
+      function updateDiag(patch) {
+        Object.assign(scannerDiag, patch);
+        if (typeof onDiagUpdate === 'function') onDiagUpdate();
       }
 
       const modalBackdrop = document.getElementById('modalBackdrop');
@@ -1600,36 +1714,47 @@
       });
 
       // ============================================================
-      // DATA HELPERS
+      // TOAST & DOMAIN HELPERS
       // ============================================================
-      function ensureDietDay(dateKey) {
-        if (!state.dietLogs[dateKey]) {
-          const obj = {};
-          for (const m of MEAL_TYPES) obj[m.id] = [];
-          state.dietLogs[dateKey] = obj;
-        } else {
-          for (const m of MEAL_TYPES) {
-            if (!Array.isArray(state.dietLogs[dateKey][m.id])) state.dietLogs[dateKey][m.id] = [];
-          }
-        }
-        return state.dietLogs[dateKey];
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+
+      function showToast(message) {
+        if (!toastEl) return;
+        toastEl.textContent = String(message || '');
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 2400);
       }
 
-      function getDietTotals(dateKey) {
+      function ensureDietDay(dateKey) {
+        if (!state.dietLogs[dateKey] || typeof state.dietLogs[dateKey] !== 'object') {
+          state.dietLogs[dateKey] = {};
+        }
         const day = state.dietLogs[dateKey];
-        let kcal = 0, protein = 0, carbs = 0, fat = 0, count = 0;
-        if (!day) return { kcal, protein, carbs, fat, count };
         for (const m of MEAL_TYPES) {
-          const arr = Array.isArray(day[m.id]) ? day[m.id] : [];
-          count += arr.length;
-          for (const it of arr) {
-            kcal += Number(it.kcal) || 0;
-            protein += Number(it.protein) || 0;
-            carbs += Number(it.carbs) || 0;
-            fat += Number(it.fat) || 0;
+          if (!Array.isArray(day[m.id])) day[m.id] = [];
+        }
+        return day;
+      }
+
+      function getDietDayTotals(dateKey) {
+        const day = state.dietLogs[dateKey];
+        const totals = { kcal: 0, protein: 0, carbs: 0, fat: 0, count: 0 };
+        if (!day || typeof day !== 'object') return totals;
+        for (const m of MEAL_TYPES) {
+          const items = Array.isArray(day[m.id]) ? day[m.id] : [];
+          for (const it of items) {
+            totals.kcal += parseNum(it.kcal, 0);
+            totals.protein += parseNum(it.protein, 0);
+            totals.carbs += parseNum(it.carbs, 0);
+            totals.fat += parseNum(it.fat, 0);
+            totals.count += 1;
           }
         }
-        return { kcal, protein, carbs, fat, count };
+        return totals;
       }
 
       function getWorkoutsForDay(dateKey) {
@@ -1644,21 +1769,27 @@
         return state.workoutLogs[dateKey];
       }
 
-      function findPreviousExerciseSets(exerciseId, beforeDateKey, excludeWorkoutId = null) {
-        const idStr = String(exerciseId || '');
-        if (!idStr) return null;
-        const allDates = Object.keys(state.workoutLogs).sort((a, b) => b.localeCompare(a));
-        const earlierDates = allDates.filter(d => d < beforeDateKey);
-        const searchOrder = [...earlierDates, ...allDates.filter(d => d >= beforeDateKey)];
+      function findPreviousExerciseSets(exerciseId, currentDateKey, excludeWorkoutId = null) {
+        if (!exerciseId) return null;
+        const targetId = String(exerciseId);
+        const dateKeys = Object.keys(state.workoutLogs)
+          .filter(dk => dk <= currentDateKey)
+          .sort((a, b) => b.localeCompare(a));
 
-        for (const d of searchOrder) {
-          const workouts = getWorkoutsForDay(d);
+        for (const dk of dateKeys) {
+          const workouts = getWorkoutsForDay(dk);
           for (let i = workouts.length - 1; i >= 0; i--) {
-            const w = workouts[i];
-            if (excludeWorkoutId && String(w.id) === String(excludeWorkoutId)) continue;
-            const found = (w.exercises || []).find(ex => String(ex.exerciseId) === idStr && Array.isArray(ex.sets) && ex.sets.length > 0);
-            if (found) {
-              return { date: d, workoutName: w.name, sets: found.sets };
+            const wk = workouts[i];
+            if (excludeWorkoutId && String(wk.id) === String(excludeWorkoutId)) continue;
+            const exList = Array.isArray(wk.exercises) ? wk.exercises : [];
+            for (let j = exList.length - 1; j >= 0; j--) {
+              const ex = exList[j];
+              if (String(ex.exerciseId) !== targetId) continue;
+              const sets = Array.isArray(ex.sets) ? ex.sets : [];
+              const hasValues = sets.some(s => String(s.weight ?? '').trim() !== '' || String(s.reps ?? '').trim() !== '' || String(s.rir ?? '').trim() !== '');
+              if (sets.length > 0 && hasValues) {
+                return { date: dk, workoutName: wk.name, sets };
+              }
             }
           }
         }
@@ -1666,584 +1797,531 @@
       }
 
       function formatSetsShort(sets) {
-        if (!sets || !sets.length) return 'brak serii';
-        const first = sets[0];
-        const kg = first.weight !== '' ? `${first.weight} kg` : '—';
-        const rp = first.reps !== '' ? `${first.reps} powt.` : '—';
-        const rir = first.rir !== '' ? `, RIR ${first.rir}` : '';
-        return `${sets.length} ${sets.length === 1 ? 'seria' : sets.length < 5 ? 'serie' : 'serii'} (1.: ${kg} × ${rp}${rir})`;
+        if (!Array.isArray(sets) || sets.length === 0) return 'brak serii';
+        const parts = sets.slice(0, 4).map(s => {
+          const w = String(s.weight ?? '').trim() || '—';
+          const r = String(s.reps ?? '').trim() || '—';
+          const rir = String(s.rir ?? '').trim();
+          return `${w}×${r}${rir !== '' ? ` (RIR ${rir})` : ''}`;
+        });
+        if (sets.length > 4) parts.push(`+${sets.length - 4}`);
+        return parts.join(', ');
       }
 
       // ============================================================
-      // RENDERING
+      // 3-LAYER BARCODE SCANNER (Native -> ZXing CDN -> Pure-JS EAN)
+      // + OPEN FOOD FACTS API v2
       // ============================================================
-      function renderHeader() {
-        const fmt = formatDateHeader(selectedDate);
-        document.getElementById('headerDateMain').textContent = fmt.main;
-        document.getElementById('headerDateSub').textContent = fmt.sub;
-        const isToday = selectedDate === toDateKey(new Date());
-        document.getElementById('headerTodayBtn').classList.toggle('hidden', isToday);
-      }
 
-      function renderNav() {
-        document.querySelectorAll('.nav-btn').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.tab === activeTab);
-        });
-        document.querySelectorAll('.tab-view').forEach(sec => {
-          sec.classList.toggle('active', sec.id === `tab-${activeTab}`);
-        });
-      }
-
-      function renderAll() {
-        renderHeader();
-        renderNav();
-        if (activeTab === 'diet') renderDietTab();
-        else if (activeTab === 'workout') renderWorkoutTab();
-        else if (activeTab === 'calendar') renderCalendarTab();
-        else if (activeTab === 'settings') renderSettingsTab();
-      }
-
-      // ---------- DIET TAB ----------
-      function renderDietTab() {
-        document.querySelectorAll('[data-action="set-diet-sub"]').forEach(b => {
-          b.classList.toggle('active', b.dataset.sub === dietSub);
-        });
-        const container = document.getElementById('dietContent');
-        if (dietSub === 'foods') {
-          renderFoodsBase(container);
-          return;
+      // --- Layer 1: Native BarcodeDetector ---
+      async function getNativeDetector() {
+        if (nativeDetectorChecked) return nativeDetector;
+        nativeDetectorChecked = true;
+        if (typeof window.BarcodeDetector !== 'function') {
+          updateDiag({ barcodeDetector: 'niedostępny' });
+          return null;
         }
-
-        const totals = getDietTotals(selectedDate);
-        const g = state.goals;
-        const kcalGoal = Math.max(1, g.kcal);
-        const kcalPct = Math.min(100, (totals.kcal / kcalGoal) * 100);
-        const rem = kcalGoal - totals.kcal;
-        const over = rem < 0;
-        const day = state.dietLogs[selectedDate] || {};
-
-        let html = `
-          <div class="card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-            <div style="min-width:0;">
-              <div style="font-weight:700;font-size:14px;">Szybkie skanowanie</div>
-              <div class="card-sub">Zeskanuj kod EAN z opakowania</div>
-            </div>
-            <button class="btn btn-sm btn-accent-soft" data-action="open-scanner-meal" data-meal-id="breakfast">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="10" y1="8" x2="10" y2="16"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
-              Skanuj kod
-            </button>
-          </div>
-          <div class="card">
-            <div class="kcal-row">
-              <div>
-                <div class="card-sub">Spożyte kalorie</div>
-                <div class="kcal-big">${fmtInt(totals.kcal)} <span style="font-size:15px;font-weight:600;color:var(--muted)">/ ${fmtInt(kcalGoal)} kcal</span></div>
-              </div>
-              <div class="kcal-rem" style="color:${over ? 'var(--danger)' : 'var(--green)'}">
-                ${over ? `Przekroczono ${fmtInt(Math.abs(rem))}` : `Pozostało ${fmtInt(rem)}`} kcal
-              </div>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width:${kcalPct}%;background:${over ? 'var(--danger)' : 'var(--green)'}"></div>
-            </div>
-            <div class="macros-grid">
-              <div class="macro-box">
-                <div class="macro-top"><span style="color:var(--muted)">Białko</span><span style="color:var(--accent)">${fmtInt(totals.protein)}/${fmtInt(g.protein)}g</span></div>
-                <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, (totals.protein / Math.max(1, g.protein)) * 100)}%;background:var(--accent)"></div></div>
-              </div>
-              <div class="macro-box">
-                <div class="macro-top"><span style="color:var(--muted)">Węgle</span><span style="color:var(--carbs)">${fmtInt(totals.carbs)}/${fmtInt(g.carbs)}g</span></div>
-                <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, (totals.carbs / Math.max(1, g.carbs)) * 100)}%;background:var(--carbs)"></div></div>
-              </div>
-              <div class="macro-box">
-                <div class="macro-top"><span style="color:var(--muted)">Tłuszcze</span><span style="color:var(--fat)">${fmtInt(totals.fat)}/${fmtInt(g.fat)}g</span></div>
-                <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, (totals.fat / Math.max(1, g.fat)) * 100)}%;background:var(--fat)"></div></div>
-              </div>
-            </div>
-          </div>
-        `;
-
-        for (const meal of MEAL_TYPES) {
-          const items = Array.isArray(day[meal.id]) ? day[meal.id] : [];
-          let mKcal = 0, mP = 0, mC = 0, mF = 0;
-          for (const it of items) {
-            mKcal += Number(it.kcal) || 0;
-            mP += Number(it.protein) || 0;
-            mC += Number(it.carbs) || 0;
-            mF += Number(it.fat) || 0;
+        try {
+          const wanted = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'];
+          let supported = wanted;
+          if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+            const avail = await window.BarcodeDetector.getSupportedFormats();
+            supported = wanted.filter(f => avail.includes(f));
           }
-
-          html += `
-            <div class="meal-card">
-              <div class="meal-head">
-                <div>
-                  <div class="meal-title">
-                    ${esc(meal.label)}
-                    <span class="badge badge-green">${fmtInt(mKcal)} kcal</span>
-                  </div>
-                  <div class="card-sub">B ${fmtNum(mP)}g • W ${fmtNum(mC)}g • T ${fmtNum(mF)}g</div>
-                </div>
-                <div style="display:flex;gap:6px;flex-shrink:0;">
-                  <button class="icon-btn sm" data-action="open-scanner-meal" data-meal-id="${meal.id}" aria-label="Skanuj kod do ${esc(meal.label)}">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
-                  </button>
-                  <button class="btn btn-sm btn-green-soft" data-action="open-add-meal" data-meal-id="${meal.id}">+ Dodaj</button>
-                </div>
-              </div>
-              ${items.length === 0 ? `<div class="empty-inline">Brak wpisów w tym posiłku.</div>` : items.map(it => `
-                <div class="meal-entry">
-                  <div class="entry-main">
-                    <div class="entry-name">${esc(it.name)}</div>
-                    <div class="entry-meta">${fmtNum(it.grams)}g • B ${fmtNum(it.protein)} / W ${fmtNum(it.carbs)} / T ${fmtNum(it.fat)}</div>
-                  </div>
-                  <div class="entry-right">
-                    <span class="entry-kcal">${fmtInt(it.kcal)} kcal</span>
-                    <button class="icon-btn sm" data-action="edit-meal-entry" data-meal-id="${meal.id}" data-entry-id="${esc(it.id)}" aria-label="Edytuj wpis">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                    </button>
-                    <button class="icon-btn sm danger" data-action="delete-meal-entry" data-meal-id="${meal.id}" data-entry-id="${esc(it.id)}" aria-label="Usuń wpis">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                    </button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          `;
+          if (!supported.length) {
+            updateDiag({ barcodeDetector: 'brak formatów' });
+            return null;
+          }
+          nativeDetector = new window.BarcodeDetector({ formats: supported });
+          updateDiag({ barcodeDetector: `aktywny (${supported.join(',')})` });
+          return nativeDetector;
+        } catch (err) {
+          updateDiag({ barcodeDetector: 'błąd inicjalizacji', lastError: String(err && err.message || err) });
+          return null;
         }
-
-        container.innerHTML = html;
       }
 
-      function renderFoodsBase(container) {
-        const q = foodSearchQuery.trim().toLowerCase();
-        const filtered = state.foods.filter(f => {
-          if (foodFilterOnlyBarcode && !f.barcode) return false;
-          if (!q) return true;
-          return f.name.toLowerCase().includes(q) || (f.barcode && f.barcode.toLowerCase().includes(q));
+      // --- Layer 2: Dynamic ZXing CDN loader (6s timeout + fallback) ---
+      function loadScriptWithTimeout(url, timeoutMs = 6000) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = url;
+          s.async = true;
+          const timer = setTimeout(() => {
+            s.remove();
+            reject(new Error(`Timeout ładowania ${url}`));
+          }, timeoutMs);
+          s.onload = () => { clearTimeout(timer); resolve(); };
+          s.onerror = () => { clearTimeout(timer); s.remove(); reject(new Error(`Błąd ładowania ${url}`)); };
+          document.head.appendChild(s);
         });
-
-        container.innerHTML = `
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="foodBaseSearch" placeholder="Szukaj po nazwie lub kodzie..." value="${esc(foodSearchQuery)}" />
-            <button class="btn btn-accent-soft" style="white-space:nowrap;padding:0 12px;" data-action="open-scanner-repo" aria-label="Skanuj kod">Skanuj</button>
-            <button class="btn btn-green" style="white-space:nowrap;" data-action="open-food-editor">+ Nowy</button>
-          </div>
-          <div class="segmented" style="padding:3px;">
-            <button class="seg-btn ${!foodFilterOnlyBarcode ? 'active' : ''}" data-action="set-food-filter" data-filter="all">Wszystkie (${state.foods.length})</button>
-            <button class="seg-btn ${foodFilterOnlyBarcode ? 'active' : ''}" data-action="set-food-filter" data-filter="barcode">Tylko z kodem (${state.foods.filter(f => f.barcode).length})</button>
-          </div>
-          ${state.foods.length === 0 ? `
-            <div class="card empty-state">
-              <div>Baza posiłków Daily Slop jest pusta. Dodaj swoje pierwsze produkty ręcznie lub zeskanuj kod kreskowy.</div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-                <button class="btn btn-accent-soft" data-action="open-scanner-repo">Skanuj kod</button>
-                <button class="btn btn-green" data-action="open-food-editor">+ Dodaj produkt</button>
-              </div>
-            </div>
-          ` : filtered.length === 0 ? `
-            <div class="card empty-state">Brak produktów pasujących do filtra / wyszukiwania.</div>
-          ` : filtered.map(f => `
-            <div class="card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-              <div style="min-width:0;flex:1;">
-                <div style="font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <span>${esc(f.name)}</span>
-                  ${f.barcode ? `<span class="badge badge-barcode">EAN ${esc(f.barcode)}</span>` : ''}
-                </div>
-                <div class="card-sub">na ${fmtNum(f.baseGrams)}g: ${fmtInt(f.kcal)} kcal • B ${fmtNum(f.protein)} / W ${fmtNum(f.carbs)} / T ${fmtNum(f.fat)}</div>
-              </div>
-              <div style="display:flex;gap:6px;flex-shrink:0;">
-                <button class="icon-btn sm" data-action="open-food-editor" data-food-id="${esc(f.id)}" aria-label="Edytuj">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                </button>
-                <button class="icon-btn sm danger" data-action="delete-food-db" data-food-id="${esc(f.id)}" aria-label="Usuń">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                </button>
-              </div>
-            </div>
-          `).join('')}
-        `;
       }
 
-      // ---------- WORKOUT TAB ----------
-      function renderWorkoutTab() {
-        document.querySelectorAll('[data-action="set-workout-sub"]').forEach(b => {
-          b.classList.toggle('active', b.dataset.sub === workoutSub);
-        });
-        const container = document.getElementById('workoutContent');
-        if (workoutSub === 'exercises') {
-          renderWorkoutBase(container);
-          return;
+      async function ensureZXing() {
+        if (window.ZXing && zxingReader) return zxingReader;
+        if (window.ZXing && !zxingReader) {
+          zxingReader = createZXingReader();
+          return zxingReader;
+        }
+        if (zxingLoadPromise) return zxingLoadPromise;
+        updateDiag({ zxing: 'ładowanie CDN…' });
+        zxingLoadPromise = (async () => {
+          const urls = [
+            'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
+            'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'
+          ];
+          for (const url of urls) {
+            try {
+              await loadScriptWithTimeout(url, 6000);
+              if (window.ZXing) {
+                zxingReader = createZXingReader();
+                updateDiag({ zxing: 'aktywny (CDN)' });
+                return zxingReader;
+              }
+            } catch (_) {}
+          }
+          updateDiag({ zxing: 'niedostępny (offline/blokada)' });
+          return null;
+        })();
+        return zxingLoadPromise;
+      }
+
+      function createZXingReader() {
+        try {
+          const Z = window.ZXing;
+          const hints = new Map();
+          hints.set(Z.DecodeHintType.TRY_HARDER, true);
+          hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [
+            Z.BarcodeFormat.EAN_13,
+            Z.BarcodeFormat.EAN_8,
+            Z.BarcodeFormat.UPC_A,
+            Z.BarcodeFormat.UPC_E,
+            Z.BarcodeFormat.CODE_128,
+            Z.BarcodeFormat.CODE_39
+          ]);
+          const reader = new Z.MultiFormatReader();
+          reader.setHints(hints);
+          return reader;
+        } catch (err) {
+          updateDiag({ zxing: 'błąd konfiguracji', lastError: String(err && err.message || err) });
+          return null;
+        }
+      }
+
+      function decodeWithZXing(canvas) {
+        if (!window.ZXing || !zxingReader) return null;
+        const Z = window.ZXing;
+        let lum = null;
+        try {
+          if (typeof Z.HTMLCanvasElementLuminanceSource === 'function') {
+            lum = new Z.HTMLCanvasElementLuminanceSource(canvas);
+          } else {
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            lum = new Z.RGBLuminanceSource(new Uint8ClampedArray(img.data), canvas.width, canvas.height);
+          }
+        } catch (_) {
+          return null;
+        }
+        const binarizers = [Z.HybridBinarizer, Z.GlobalHistogramBinarizer];
+        for (const Bin of binarizers) {
+          try {
+            const bmp = new Z.BinaryBitmap(new Bin(lum));
+            const res = zxingReader.decodeWithState(bmp);
+            if (res && typeof res.getText === 'function') {
+              const txt = normalizeBarcode(res.getText());
+              if (txt) return txt;
+            }
+          } catch (_) {
+            try { zxingReader.reset(); } catch (__) {}
+          }
+        }
+        return null;
+      }
+
+      // --- Layer 3: Pure-JS Offline EAN-13 / EAN-8 / UPC-A Decoder ---
+      const EAN_L = {
+        '0001101': '0', '0011001': '1', '0010011': '2', '0111101': '3', '0100011': '4',
+        '0110001': '5', '0101111': '6', '0111011': '7', '0110111': '8', '0001011': '9'
+      };
+      const EAN_G = {
+        '0100111': '0', '0110011': '1', '0011011': '2', '0100001': '3', '0011101': '4',
+        '0111001': '5', '0000101': '6', '0010001': '7', '0001001': '8', '0010111': '9'
+      };
+      const EAN_R = {
+        '1110010': '0', '1100110': '1', '1101100': '2', '1000010': '3', '1011100': '4',
+        '1001110': '5', '1010000': '6', '1000100': '7', '1001000': '8', '1110100': '9'
+      };
+      const EAN_FIRST_DIGIT = {
+        'LLLLLL': '0', 'LLGLGG': '1', 'LLGGLG': '2', 'LLGGGL': '3', 'LGLLGG': '4',
+        'LGGLLG': '5', 'LGGGLL': '6', 'LGLGLG': '7', 'LGLGGL': '8', 'LGGLGL': '9'
+      };
+
+      function verifyEANChecksum(code) {
+        if (!/^\d+$/.test(code)) return false;
+        const len = code.length;
+        if (len !== 13 && len !== 8 && len !== 12) return false;
+        let sum = 0;
+        for (let i = 0; i < len - 1; i++) {
+          const d = Number(code[len - 2 - i]);
+          sum += d * (i % 2 === 0 ? 3 : 1);
+        }
+        const check = (10 - (sum % 10)) % 10;
+        return check === Number(code[len - 1]);
+      }
+
+      function decodeRunLengthsToEAN(runs) {
+        // Need at least 33 runs for EAN-8 or 59 runs for EAN-13
+        const len = runs.length;
+        const tryEAN13At = (startIdx) => {
+          if (startIdx + 59 > len) return null;
+          // Start guard: 1-1-1
+          const g1 = (runs[startIdx] + runs[startIdx + 1] + runs[startIdx + 2]) / 3;
+          if (g1 <= 0) return null;
+          // Center guard at +27..+31: 1-1-1-1-1
+          // End guard at +56..+58: 1-1-1
+          const sample = (offset) => {
+            const m = runs.slice(offset, offset + 4);
+            const total = m[0] + m[1] + m[2] + m[3];
+            if (total <= 0) return null;
+            const unit = total / 7;
+            const b = m.map(v => Math.max(1, Math.min(4, Math.round(v / unit))));
+            const sum = b[0] + b[1] + b[2] + b[3];
+            if (sum !== 7) return null;
+            return '0'.repeat(b[0]) + '1'.repeat(b[1]) + '0'.repeat(b[2]) + '1'.repeat(b[3]);
+          };
+          const sampleR = (offset) => {
+            const m = runs.slice(offset, offset + 4);
+            const total = m[0] + m[1] + m[2] + m[3];
+            if (total <= 0) return null;
+            const unit = total / 7;
+            const b = m.map(v => Math.max(1, Math.min(4, Math.round(v / unit))));
+            const sum = b[0] + b[1] + b[2] + b[3];
+            if (sum !== 7) return null;
+            return '1'.repeat(b[0]) + '0'.repeat(b[1]) + '1'.repeat(b[2]) + '0'.repeat(b[3]);
+          };
+
+          let parity = '';
+          let leftDigits = '';
+          let off = startIdx + 3;
+          for (let i = 0; i < 6; i++) {
+            const pat = sample(off);
+            if (!pat) return null;
+            if (EAN_L[pat] !== undefined) { parity += 'L'; leftDigits += EAN_L[pat]; }
+            else if (EAN_G[pat] !== undefined) { parity += 'G'; leftDigits += EAN_G[pat]; }
+            else return null;
+            off += 4;
+          }
+          const first = EAN_FIRST_DIGIT[parity];
+          if (first === undefined) return null;
+          // Center guard (5 runs)
+          off += 5;
+          let rightDigits = '';
+          for (let i = 0; i < 6; i++) {
+            const pat = sampleR(off);
+            if (!pat || EAN_R[pat] === undefined) return null;
+            rightDigits += EAN_R[pat];
+            off += 4;
+          }
+          const candidate = first + leftDigits + rightDigits;
+          return verifyEANChecksum(candidate) ? candidate : null;
+        };
+
+        const tryEAN8At = (startIdx) => {
+          if (startIdx + 43 > len) return null;
+          const sample = (offset) => {
+            const m = runs.slice(offset, offset + 4);
+            const total = m[0] + m[1] + m[2] + m[3];
+            if (total <= 0) return null;
+            const unit = total / 7;
+            const b = m.map(v => Math.max(1, Math.min(4, Math.round(v / unit))));
+            if (b[0] + b[1] + b[2] + b[3] !== 7) return null;
+            return '0'.repeat(b[0]) + '1'.repeat(b[1]) + '0'.repeat(b[2]) + '1'.repeat(b[3]);
+          };
+          const sampleR = (offset) => {
+            const m = runs.slice(offset, offset + 4);
+            const total = m[0] + m[1] + m[2] + m[3];
+            if (total <= 0) return null;
+            const unit = total / 7;
+            const b = m.map(v => Math.max(1, Math.min(4, Math.round(v / unit))));
+            if (b[0] + b[1] + b[2] + b[3] !== 7) return null;
+            return '1'.repeat(b[0]) + '0'.repeat(b[1]) + '1'.repeat(b[2]) + '0'.repeat(b[3]);
+          };
+          let left = '';
+          let off = startIdx + 3;
+          for (let i = 0; i < 4; i++) {
+            const pat = sample(off);
+            if (!pat || EAN_L[pat] === undefined) return null;
+            left += EAN_L[pat];
+            off += 4;
+          }
+          off += 5;
+          let right = '';
+          for (let i = 0; i < 4; i++) {
+            const pat = sampleR(off);
+            if (!pat || EAN_R[pat] === undefined) return null;
+            right += EAN_R[pat];
+            off += 4;
+          }
+          const candidate = left + right;
+          return verifyEANChecksum(candidate) ? candidate : null;
+        };
+
+        for (let i = 0; i < len - 42; i++) {
+          // Candidate start guard: dark-light-dark with similar width
+          const a = runs[i], b = runs[i + 1], c = runs[i + 2];
+          const avg = (a + b + c) / 3;
+          if (avg < 0.8) continue;
+          if (Math.abs(a - avg) > avg * 0.7 || Math.abs(b - avg) > avg * 0.7 || Math.abs(c - avg) > avg * 0.7) continue;
+          const e13 = tryEAN13At(i);
+          if (e13) return e13;
+          const e8 = tryEAN8At(i);
+          if (e8) return e8;
+        }
+        return null;
+      }
+
+      function scanLineForEAN(gray, w, y) {
+        const rowStart = y * w;
+        let min = 255, max = 0, sum = 0;
+        for (let x = 0; x < w; x++) {
+          const v = gray[rowStart + x];
+          if (v < min) min = v;
+          if (v > max) max = v;
+          sum += v;
+        }
+        if (max - min < 28) return null;
+        const globalThresh = (min + max) * 0.52;
+        const avgThresh = sum / w;
+        const thresholds = [globalThresh, (globalThresh + avgThresh) * 0.5];
+
+        for (const thresh of thresholds) {
+          const runs = [];
+          let curDark = gray[rowStart] < thresh;
+          let count = 1;
+          for (let x = 1; x < w; x++) {
+            const d = gray[rowStart + x] < thresh;
+            if (d === curDark) {
+              count++;
+            } else {
+              runs.push({ dark: curDark, len: count });
+              curDark = d;
+              count = 1;
+            }
+          }
+          runs.push({ dark: curDark, len: count });
+
+          // Extract starting from first dark bar in left->right and right->left
+          for (const dir of [runs, [...runs].reverse()]) {
+            const firstDark = dir.findIndex(r => r.dark);
+            if (firstDark < 0) continue;
+            const lengths = dir.slice(firstDark).map(r => r.len);
+            if (lengths.length < 43) continue;
+            const hit = decodeRunLengthsToEAN(lengths);
+            if (hit) return hit;
+          }
+        }
+        return null;
+      }
+
+      function decodePureJsEAN(canvas) {
+        try {
+          const w = canvas.width;
+          const h = canvas.height;
+          if (w < 60 || h < 20) return null;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          const data = ctx.getImageData(0, 0, w, h).data;
+          const gray = new Uint8Array(w * h);
+          for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+            gray[p] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+          }
+          const startY = Math.floor(h * 0.1);
+          const endY = Math.floor(h * 0.9);
+          const step = Math.max(1, Math.floor(h * 0.025));
+          const hits = {};
+          for (let y = startY; y <= endY; y += step) {
+            const code = scanLineForEAN(gray, w, y);
+            if (code) {
+              hits[code] = (hits[code] || 0) + 1;
+              if (hits[code] >= 2) return code;
+              if (code.length === 13 && verifyEANChecksum(code)) return code;
+            }
+          }
+          return null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      // --- Unified 3-layer canvas decoder ---
+      async function decodeCanvasAllLayers(canvas) {
+        updateDiag({ attempts: scannerDiag.attempts + 1 });
+
+        // Layer 1: Native BarcodeDetector
+        const detector = await getNativeDetector();
+        if (detector) {
+          try {
+            const results = await detector.detect(canvas);
+            if (results && results.length > 0 && results[0].rawValue) {
+              const code = normalizeBarcode(results[0].rawValue);
+              if (code) {
+                updateDiag({ lastEngine: 'BarcodeDetector' });
+                return code;
+              }
+            }
+          } catch (_) {}
         }
 
-        const dayWorkouts = getWorkoutsForDay(selectedDate);
-        let html = `
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <div>
-                <h2 class="card-title">Dodaj trening na ten dzień</h2>
-                <div class="card-sub">Wybierz zapisany szablon albo utwórz nowy</div>
-              </div>
-              <button class="btn btn-sm btn-secondary" data-action="open-manage-templates">Szablony (${state.workoutTemplates.length})</button>
-            </div>
-            ${state.workoutTemplates.length > 0 ? `
-              <label class="checkbox-row" style="margin-top:10px;">
-                <input type="checkbox" id="reuseAutoFillChk" checked />
-                <span style="font-size:13px;">Auto-uzupełnij ostatnie wyniki dla ćwiczeń</span>
-              </label>
-              <div class="templates-grid">
-                ${state.workoutTemplates.map(tpl => `
-                  <button class="template-tile" data-action="apply-template" data-template-id="${esc(tpl.id)}">
-                    <span class="color-dot" style="background:${esc(tpl.color)}"></span>
-                    <span class="template-tile-text">
-                      <div class="template-tile-name">${esc(tpl.name)}</div>
-                      <div class="template-tile-sub">${tpl.exerciseIds.length} ćwicz.</div>
-                    </span>
-                  </button>
-                `).join('')}
-              </div>
-            ` : `
-              <div class="card-sub" style="margin-top:10px;">Nie masz jeszcze zapisanych treningów. Utwórz pierwszy — zapisze się automatycznie do ponownego użycia.</div>
-            `}
-            <button class="btn btn-primary btn-block" style="margin-top:10px;" data-action="open-new-workout">+ Utwórz nowy trening</button>
-          </div>
-        `;
+        // Layer 2: ZXing (if loaded)
+        if (zxingReader) {
+          const z = decodeWithZXing(canvas);
+          if (z) {
+            updateDiag({ lastEngine: 'ZXing CDN' });
+            return z;
+          }
+        }
 
-        if (dayWorkouts.length === 0) {
-          html += `
-            <div class="card empty-state">
-              <div>Brak treningów zapisanych na dzień <strong>${esc(selectedDate)}</strong>.</div>
-            </div>
-          `;
+        // Layer 3: Pure-JS Offline EAN-13 / EAN-8
+        const p = decodePureJsEAN(canvas);
+        if (p) {
+          updateDiag({ lastEngine: 'Pure-JS EAN' });
+          return p;
+        }
+
+        return null;
+      }
+
+      // --- Image helpers ---
+      async function loadImageBitmapFromFile(file) {
+        if (typeof window.createImageBitmap === 'function') {
+          try {
+            return await window.createImageBitmap(file, { imageOrientation: 'from-image' });
+          } catch (_) {
+            try { return await window.createImageBitmap(file); } catch (__) {}
+          }
+        }
+        return await new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+          img.src = url;
+        });
+      }
+
+      function drawCanvasVariant(src, opts = {}) {
+        const {
+          maxDim = 1600,
+          crop = null, // {x,y,w,h} ratios
+          rotateDeg = 0,
+          grayscale = false,
+          contrastBoost = 1.0
+        } = opts;
+        const sw = src.width || src.naturalWidth || 0;
+        const sh = src.height || src.naturalHeight || 0;
+        const cx = crop ? Math.floor(sw * crop.x) : 0;
+        const cy = crop ? Math.floor(sh * crop.y) : 0;
+        const cw = crop ? Math.max(1, Math.floor(sw * crop.w)) : sw;
+        const ch = crop ? Math.max(1, Math.floor(sh * crop.h)) : sh;
+
+        const scale = Math.min(1, maxDim / Math.max(cw, ch));
+        const dw = Math.max(1, Math.round(cw * scale));
+        const dh = Math.max(1, Math.round(ch * scale));
+
+        const canvas = document.createElement('canvas');
+        if (rotateDeg === 90 || rotateDeg === 270) {
+          canvas.width = dh;
+          canvas.height = dw;
         } else {
-          html += dayWorkouts.map(w => renderWorkoutCard(w)).join('');
+          canvas.width = dw;
+          canvas.height = dh;
         }
-
-        container.innerHTML = html;
-      }
-
-      function renderWorkoutCard(w) {
-        const textColor = getContrastText(w.color);
-        const totalSets = (w.exercises || []).reduce((acc, ex) => acc + (ex.sets ? ex.sets.length : 0), 0);
-
-        return `
-          <div class="workout-card" data-workout-card="${esc(w.id)}">
-            <div class="workout-card-head">
-              <div class="workout-head-top">
-                <div class="workout-badge-title">
-                  <span class="workout-name-pill" style="background:${esc(w.color)};color:${textColor};">${esc(w.name)}</span>
-                  <span class="card-sub">${w.exercises.length} ćw. • ${totalSets} ser.</span>
-                </div>
-                <button class="btn-del-ex" data-action="delete-workout" data-workout-id="${esc(w.id)}" aria-label="Usuń trening">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                  Usuń
-                </button>
-              </div>
-              <div class="row-actions">
-                <button class="btn btn-sm btn-secondary" data-action="edit-workout-meta" data-workout-id="${esc(w.id)}">Nazwa i kolor</button>
-                <button class="btn btn-sm btn-accent-soft" data-action="save-workout-as-template" data-workout-id="${esc(w.id)}">${w.templateId ? 'Aktualizuj szablon' : 'Zapisz jako szablon'}</button>
-                <button class="btn btn-sm btn-green-soft" data-action="open-add-ex-to-workout" data-workout-id="${esc(w.id)}">+ Dodaj ćwiczenie</button>
-              </div>
-            </div>
-            <div class="workout-body">
-              ${w.exercises.length === 0 ? `
-                <div class="empty-inline" style="text-align:center;">Brak ćwiczeń w tym treningu. Kliknij <strong>„+ Dodaj ćwiczenie”</strong>.</div>
-              ` : w.exercises.map((ex, idx) => renderExerciseBlock(w, ex, idx)).join('')}
-            </div>
-          </div>
-        `;
-      }
-
-      function renderExerciseBlock(w, ex, idx) {
-        const prev = findPreviousExerciseSets(ex.exerciseId, selectedDate, w.id);
-        const lastHint = prev
-          ? `Ostatnio (${prev.date}): ${formatSetsShort(prev.sets)}`
-          : 'Brak wcześniejszych wyników';
-
-        return `
-          <div class="ex-block">
-            <div class="ex-head">
-              <div class="ex-title-wrap">
-                <div class="ex-title">${esc(ex.name)}</div>
-                <div class="ex-last-hint">${esc(lastHint)}</div>
-              </div>
-              <div class="ex-head-actions">
-                <button class="icon-btn sm" data-action="move-ex-up" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}" ${idx === 0 ? 'disabled style="opacity:0.35"' : ''} aria-label="W górę">↑</button>
-                <button class="icon-btn sm" data-action="move-ex-down" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}" ${idx === w.exercises.length - 1 ? 'disabled style="opacity:0.35"' : ''} aria-label="W dół">↓</button>
-                <button class="btn-del-ex" data-action="delete-ex-instance" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}" aria-label="Usuń ćwiczenie">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                  Usuń
-                </button>
-              </div>
-            </div>
-
-            <div class="sets-header">
-              <span>#</span><span>Ciężar</span><span>Powt.</span><span>RIR</span><span>OK</span><span></span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:5px;">
-              ${ex.sets.map((s, sIdx) => `
-                <div class="set-row ${s.done ? 'done' : ''}" data-set-row="${esc(s.id)}">
-                  <span class="set-num">${sIdx + 1}</span>
-                  <input type="text" inputmode="decimal" placeholder="kg" value="${esc(s.weight)}"
-                    data-set-input="weight" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" />
-                  <input type="text" inputmode="decimal" placeholder="powt." value="${esc(s.reps)}"
-                    data-set-input="reps" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" />
-                  <input type="text" inputmode="decimal" placeholder="RIR" value="${esc(s.rir)}"
-                    data-set-input="rir" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" />
-                  <div class="set-check-cell">
-                    <input type="checkbox" ${s.done ? 'checked' : ''}
-                      data-set-input="done" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" aria-label="Wykonano" />
-                  </div>
-                  <button class="set-del-btn" data-action="delete-set" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" aria-label="Usuń serię">✕</button>
-                </div>
-              `).join('')}
-            </div>
-
-            <div class="row-actions" style="margin-top:2px;">
-              <button class="btn btn-sm btn-secondary" data-action="add-set" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}">+ Dodaj serię</button>
-              <button class="btn btn-sm btn-accent-soft" data-action="pull-prev-sets" data-workout-id="${esc(w.id)}" data-ex-instance-id="${esc(ex.instanceId)}">Poprzedni wynik</button>
-            </div>
-          </div>
-        `;
-      }
-
-      function renderWorkoutBase(container) {
-        const q = exerciseSearchQuery.trim().toLowerCase();
-        const filtered = state.exercises.filter(e => e.name.toLowerCase().includes(q) || (e.muscle || '').toLowerCase().includes(q));
-
-        container.innerHTML = `
-          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <div>
-                <h2 class="card-title">Szablony treningów</h2>
-                <div class="card-sub">Gotowe zestawy ćwiczeń z kolorami do kalendarza</div>
-              </div>
-              <button class="btn btn-sm btn-accent-soft" data-action="open-template-editor">+ Nowy</button>
-            </div>
-            ${state.workoutTemplates.length === 0 ? `
-              <div class="card-sub">Brak szablonów. Utwórz pierwszy szablon, aby szybko dodawać powtarzalne treningi.</div>
-            ` : state.workoutTemplates.map(tpl => `
-              <div class="db-item">
-                <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
-                  <span class="color-dot" style="background:${esc(tpl.color)}"></span>
-                  <div class="db-item-main">
-                    <div class="db-item-title">${esc(tpl.name)}</div>
-                    <div class="db-item-sub">${tpl.exerciseIds.length} ćwiczeń</div>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;flex-shrink:0;">
-                  <button class="icon-btn sm" data-action="open-template-editor" data-template-id="${esc(tpl.id)}" aria-label="Edytuj szablon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                  </button>
-                  <button class="icon-btn sm danger" data-action="delete-template" data-template-id="${esc(tpl.id)}" aria-label="Usuń szablon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                  </button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="exerciseBaseSearch" placeholder="Szukaj ćwiczenia..." value="${esc(exerciseSearchQuery)}" />
-            <button class="btn btn-primary" style="white-space:nowrap;" data-action="open-exercise-editor">+ Ćwiczenie</button>
-          </div>
-          ${state.exercises.length === 0 ? `
-            <div class="card empty-state">
-              <div>Baza ćwiczeń Daily Slop jest pusta. Utwórz swoje pierwsze ćwiczenie.</div>
-              <button class="btn btn-primary" data-action="open-exercise-editor">+ Dodaj pierwsze ćwiczenie</button>
-            </div>
-          ` : filtered.length === 0 ? `
-            <div class="card empty-state">Brak ćwiczeń pasujących do wyszukiwania.</div>
-          ` : filtered.map(ex => {
-            const prev = findPreviousExerciseSets(ex.id, '9999-12-31');
-            return `
-              <div class="card" style="padding:12px 14px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
-                <div style="min-width:0;flex:1;">
-                  <div style="font-weight:700;font-size:15px;">${esc(ex.name)}</div>
-                  <div class="card-sub">${ex.muscle ? esc(ex.muscle) + ' • ' : ''}${prev ? `Ostatnio (${prev.date}): ${esc(formatSetsShort(prev.sets))}` : 'Brak historii'}</div>
-                  ${ex.note ? `<div class="card-sub" style="margin-top:3px;">${esc(ex.note)}</div>` : ''}
-                </div>
-                <div style="display:flex;gap:6px;flex-shrink:0;">
-                  <button class="icon-btn sm" data-action="open-exercise-editor" data-exercise-id="${esc(ex.id)}" aria-label="Edytuj ćwiczenie">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                  </button>
-                  <button class="icon-btn sm danger" data-action="delete-exercise-db" data-exercise-id="${esc(ex.id)}" aria-label="Usuń ćwiczenie">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        `;
-      }
-
-      // ---------- CALENDAR TAB ----------
-      function renderCalendarTab() {
-        const year = calendarCursor.getFullYear();
-        const month = calendarCursor.getMonth();
-        const firstDay = new Date(year, month, 1);
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const offset = (firstDay.getDay() + 6) % 7;
-        const todayKey = toDateKey(new Date());
-
-        let cells = '';
-        for (let i = 0; i < offset; i++) cells += `<div class="cal-cell empty"></div>`;
-        for (let d = 1; d <= daysInMonth; d++) {
-          const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          const ws = getWorkoutsForDay(key);
-          const diet = getDietTotals(key);
-          const visible = ws.slice(0, 2);
-          const extra = ws.length - visible.length;
-
-          cells += `
-            <button class="cal-cell ${key === todayKey ? 'today' : ''} ${key === selectedDate ? 'selected' : ''}" data-action="cal-pick-date" data-date="${key}">
-              <div class="cal-day-top">
-                <span class="cal-day-num">${d}</span>
-                ${diet.count > 0 ? `<span class="cal-diet-dot"></span>` : ''}
-              </div>
-              <div class="cal-pills">
-                ${visible.map(w => `<span class="cal-pill" style="background:${esc(w.color)};color:${getContrastText(w.color)}">${esc(w.name)}</span>`).join('')}
-                ${extra > 0 ? `<span class="cal-more">+${extra}</span>` : ''}
-              </div>
-              ${diet.count > 0 ? `<span class="cal-kcal">${fmtInt(diet.kcal)} kcal</span>` : ''}
-            </button>
-          `;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.save();
+        if (rotateDeg) {
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate((rotateDeg * Math.PI) / 180);
+          ctx.drawImage(src, cx, cy, cw, ch, -dw / 2, -dh / 2, dw, dh);
+        } else {
+          ctx.drawImage(src, cx, cy, cw, ch, 0, 0, dw, dh);
         }
+        ctx.restore();
 
-        const selWorkouts = getWorkoutsForDay(selectedDate);
-        const selDiet = getDietTotals(selectedDate);
-        const selFmt = formatDateHeader(selectedDate);
-
-        document.getElementById('calendarContent').innerHTML = `
-          <div class="card cal-container">
-            <div class="cal-head">
-              <button class="icon-btn sm" data-action="cal-prev-month" aria-label="Poprzedni miesiąc">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
-              </button>
-              <div class="cal-month-title">${MONTHS_FULL[month]} ${year}</div>
-              <div style="display:flex;gap:6px;">
-                <button class="pill-btn" style="height:36px;" data-action="go-today">Dziś</button>
-                <button class="icon-btn sm" data-action="cal-next-month" aria-label="Następny miesiąc">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
-                </button>
-              </div>
-            </div>
-            <div class="cal-weekdays">${WEEKDAYS_PL.map(w => `<div>${w}</div>`).join('')}</div>
-            <div class="cal-grid">${cells}</div>
-          </div>
-
-          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-            <div>
-              <h3 class="card-title">Podsumowanie: ${esc(selFmt.main)}</h3>
-              <div class="card-sub">
-                Dieta: ${selDiet.count > 0 ? `${fmtInt(selDiet.kcal)} kcal (B ${fmtInt(selDiet.protein)}g • W ${fmtInt(selDiet.carbs)}g • T ${fmtInt(selDiet.fat)}g)` : 'brak wpisów'}
-              </div>
-            </div>
-            <div>
-              ${selWorkouts.length === 0 ? `<div class="card-sub">Trening: brak zapisanego treningu</div>` : `
-                <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                  ${selWorkouts.map(w => {
-                    const exC = (w.exercises || []).length;
-                    const setC = (w.exercises || []).reduce((a, e) => a + (e.sets ? e.sets.length : 0), 0);
-                    return `<span class="badge" style="background:${esc(w.color)};color:${getContrastText(w.color)};padding:4px 10px;font-size:12px;">${esc(w.name)} • ${exC} ćw. / ${setC} ser.</span>`;
-                  }).join('')}
-                </div>
-              `}
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <button class="btn btn-green-soft" data-action="go-tab" data-tab="diet">Otwórz dietę</button>
-              <button class="btn btn-accent-soft" data-action="go-tab" data-tab="workout">Otwórz trening</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3 class="card-title">Legenda kolorów treningów</h3>
-            ${state.workoutTemplates.length === 0 ? `
-              <div class="card-sub" style="margin-top:6px;">Brak zapisanych szablonów treningów.</div>
-            ` : `
-              <div class="legend-wrap">
-                ${state.workoutTemplates.map(t => `
-                  <span class="legend-chip">
-                    <span class="color-square" style="background:${esc(t.color)}"></span>
-                    ${esc(t.name)}
-                  </span>
-                `).join('')}
-              </div>
-            `}
-          </div>
-        `;
+        if (grayscale || contrastBoost !== 1.0) {
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = img.data;
+          for (let i = 0; i < d.length; i += 4) {
+            let r = d[i], g = d[i + 1], b = d[i + 2];
+            if (grayscale) {
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              r = g = b = lum;
+            }
+            if (contrastBoost !== 1.0) {
+              r = Math.max(0, Math.min(255, (r - 128) * contrastBoost + 128));
+              g = Math.max(0, Math.min(255, (g - 128) * contrastBoost + 128));
+              b = Math.max(0, Math.min(255, (b - 128) * contrastBoost + 128));
+            }
+            d[i] = r; d[i + 1] = g; d[i + 2] = b;
+          }
+          ctx.putImageData(img, 0, 0);
+        }
+        return canvas;
       }
 
-      // ---------- SETTINGS TAB ----------
-      function renderSettingsTab() {
-        const dietDays = Object.keys(state.dietLogs).filter(k => getDietTotals(k).count > 0).length;
-        const wkDays = Object.keys(state.workoutLogs).filter(k => getWorkoutsForDay(k).length > 0).length;
+      async function decodePhotoMultiStage(file) {
+        await ensureZXing();
+        const bmp = await loadImageBitmapFromFile(file);
+        const sw = bmp.width || bmp.naturalWidth || 0;
+        const sh = bmp.height || bmp.naturalHeight || 0;
+        updateDiag({ lastRes: `${sw}×${sh} (zdjęcie)`, attempts: 0, lastError: 'brak', lastEngine: '—' });
 
-        document.getElementById('settingsContent').innerHTML = `
-          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-            <h2 class="card-title">Dzienne cele — Daily Slop</h2>
-            <div class="form-grid">
-              <div class="field">
-                <label>Kalorie (kcal)</label>
-                <input type="text" inputmode="decimal" id="goalKcal" value="${fmtInt(state.goals.kcal)}" />
-              </div>
-              <div class="field">
-                <label>Białko (g)</label>
-                <input type="text" inputmode="decimal" id="goalProtein" value="${fmtNum(state.goals.protein)}" />
-              </div>
-              <div class="field">
-                <label>Węglowodany (g)</label>
-                <input type="text" inputmode="decimal" id="goalCarbs" value="${fmtNum(state.goals.carbs)}" />
-              </div>
-              <div class="field">
-                <label>Tłuszcze (g)</label>
-                <input type="text" inputmode="decimal" id="goalFat" value="${fmtNum(state.goals.fat)}" />
-              </div>
-            </div>
-            <button class="btn btn-primary btn-block" data-action="save-goals">Zapisz cele</button>
-          </div>
+        const stages = [
+          { maxDim: 1600 },
+          { maxDim: 900 },
+          { maxDim: 1200, crop: { x: 0.04, y: 0.175, w: 0.92, h: 0.65 }, grayscale: true, contrastBoost: 1.4 },
+          { maxDim: 1200, rotateDeg: 90 },
+          { maxDim: 1200, rotateDeg: 180 },
+          { maxDim: 1200, rotateDeg: 270 },
+          { maxDim: 1200, crop: { x: 0.04, y: 0.0, w: 0.92, h: 0.55 }, grayscale: true, contrastBoost: 1.55 },
+          { maxDim: 1200, crop: { x: 0.04, y: 0.45, w: 0.92, h: 0.55 }, grayscale: true, contrastBoost: 1.55 }
+        ];
 
-          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-            <div>
-              <h2 class="card-title">O aplikacji Daily Slop</h2>
-              <div class="card-sub">${esc(storageLabel)}</div>
-            </div>
-            <div class="stats-grid">
-              <div class="stat-tile"><div class="stat-val" style="color:var(--green)">${dietDays}</div><div class="stat-lbl">Dni z dietą</div></div>
-              <div class="stat-tile"><div class="stat-val">${wkDays}</div><div class="stat-lbl">Dni z treningiem</div></div>
-              <div class="stat-tile"><div class="stat-val" style="color:var(--carbs)">${state.foods.length}</div><div class="stat-lbl">Produktów (${state.foods.filter(f => f.barcode).length} z kodem)</div></div>
-              <div class="stat-tile"><div class="stat-val" style="color:var(--fat)">${state.exercises.length}</div><div class="stat-lbl">Ćwiczeń / ${state.workoutTemplates.length} szablonów</div></div>
-            </div>
-          </div>
-
-          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-            <h2 class="card-title">Kopia zapasowa (JSON)</h2>
-            <button class="btn btn-secondary btn-block" data-action="export-json">Eksportuj kopię JSON</button>
-            <label class="btn btn-secondary btn-block" for="importJsonFile" style="cursor:pointer;">Importuj kopię JSON</label>
-            <input type="file" id="importJsonFile" accept="application/json,.json" class="hidden" />
-            <button class="btn btn-danger btn-block" data-action="clear-all-data">Wyczyść wszystkie dane</button>
-          </div>
-
-          <div class="info-box">
-            <strong>Jak dodać Daily Slop na ekran główny iPhone’a:</strong><br/>
-            Otwórz ten plik w Safari (najlepiej przez bezpłatny hosting HTTPS, np. GitHub Pages / Cloudflare Pages), stuknij ikonę <strong>Udostępnij</strong> → <strong>Do ekranu początkowego</strong>.<br/><br/>
-            <strong>Skaner kodów kreskowych:</strong><br/>
-            Kamera wymaga HTTPS. Wyszukiwanie nowych kodów w <strong>Open Food Facts</strong> wymaga internetu, natomiast zapisane produkty z kodem kreskowym działają w 100% offline.
-          </div>
-        `;
+        try {
+          for (const st of stages) {
+            const canvas = drawCanvasVariant(bmp, st);
+            const hit = await decodeCanvasAllLayers(canvas);
+            if (hit) return hit;
+          }
+        } finally {
+          if (bmp && typeof bmp.close === 'function') bmp.close();
+        }
+        return null;
       }
 
-      // ============================================================
-      // BARCODE SCANNER & OPEN FOOD FACTS API v2
-      // ============================================================
-      async function stopBarcodeScanner() {
+      // --- Stop camera cleanly ---
+      function stopBarcodeScanner() {
         activeScannerSessionId++;
-        if (html5QrcodeInstance && isScannerRunning) {
-          try { await html5QrcodeInstance.stop(); } catch (_) {}
-          try { await html5QrcodeInstance.clear(); } catch (_) {}
+        if (scannerTimer) {
+          clearInterval(scannerTimer);
+          scannerTimer = null;
+        }
+        if (scannerStream) {
+          try { scannerStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+          scannerStream = null;
+        }
+        const videoEl = document.getElementById('scannerVideo');
+        if (videoEl) {
+          try { videoEl.pause(); videoEl.srcObject = null; } catch (_) {}
         }
         isScannerRunning = false;
         isHandlingScan = false;
+        torchEnabled = false;
+        onDiagUpdate = null;
       }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && isScannerRunning) stopBarcodeScanner();
+      });
 
       function findFoodByBarcode(code, excludeId = null) {
         const norm = normalizeBarcode(code);
@@ -2305,126 +2383,334 @@
 
       function renderBarcodeScannerUI(box, opts) {
         const { onCodeFound, statusMessage = '' } = opts;
+        const isSecure = Boolean(window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+        const hasMedia = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
         box.innerHTML = `
           ${statusMessage ? `<div class="info-box">${esc(statusMessage)}</div>` : ''}
-          <div class="scanner-reader-wrap">
-            <div id="barcode-reader"></div>
+          ${!isSecure ? `<div class="warn-box">Kamera na żywo wymaga adresu HTTPS (np. GitHub Pages). Na teraz możesz użyć <strong>„Wybierz zdjęcie”</strong>, <strong>„Zrób zdjęcie”</strong> lub wpisać kod ręcznie.</div>` : ''}
+          <div class="scanner-video-wrap">
+            <video id="scannerVideo" playsinline muted autoplay webkit-playsinline></video>
+            <div class="scanner-reticle hidden" id="scannerReticle">
+              <div class="scanner-reticle-box"><div class="scanner-reticle-line"></div></div>
+            </div>
+            <div class="scanner-placeholder" id="scannerPlaceholder">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
+              <span id="scannerPlaceholderText">${isSecure && hasMedia ? 'Uruchamianie kamery…' : 'Kamera niedostępna — wybierz/zrób zdjęcie lub wpisz kod ręcznie.'}</span>
+            </div>
           </div>
-          <div id="scannerMsg" class="card-sub" style="text-align:center;">Kliknij „Uruchom kamerę”, wybierz zdjęcie z kodem lub wpisz numer ręcznie.</div>
+
+          <div id="scannerMsg" class="card-sub" style="text-align:center;">${isSecure && hasMedia ? 'Uruchamianie kamery…' : 'Wybierz/zrób zdjęcie lub wpisz kod ręcznie.'}</div>
+
+          <div id="scannerThumbBox" class="scanner-thumb-wrap hidden">
+            <img id="scannerThumbImg" class="scanner-thumb" alt="Podgląd zdjęcia" />
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+              <div class="spinner" id="scannerThumbSpin"></div>
+              <span id="scannerThumbText" style="font-size:13px;font-weight:600;">Analizuję zdjęcie…</span>
+            </div>
+          </div>
+
+          <div id="camControls" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-primary hidden" style="flex:1;min-width:140px;" id="btnStartCam">Ponów kamerę</button>
+            <button class="btn btn-secondary hidden" id="btnSwitchCam">Zmień kamerę</button>
+            <button class="btn btn-secondary hidden" id="btnTorch">Latarka</button>
+          </div>
+
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button class="btn btn-primary" id="btnStartCam">Uruchom kamerę</button>
-            <label class="btn btn-secondary" for="barcodeFileInp" style="cursor:pointer;">Skanuj ze zdjęcia</label>
-            <input type="file" id="barcodeFileInp" accept="image/*" capture="environment" class="hidden" />
+            <label class="btn btn-secondary" for="barcodePickFile" style="cursor:pointer;">Wybierz zdjęcie</label>
+            <input type="file" id="barcodePickFile" accept="image/*" class="hidden" />
+            <label class="btn btn-secondary" for="barcodeCapFile" style="cursor:pointer;">Zrób zdjęcie</label>
+            <input type="file" id="barcodeCapFile" accept="image/*" capture="environment" class="hidden" />
           </div>
+
           <div class="field">
             <label>Lub wpisz kod kreskowy ręcznie (EAN / UPC / Code-128)</label>
             <div class="input-with-btn">
               <input type="text" id="manualBarcodeInp" inputmode="numeric" placeholder="np. 5901234567890" />
-              <button class="btn btn-green" id="btnManualBarcode" style="white-space:nowrap;">Szukaj</button>
+              <button class="btn btn-green" id="btnManualBarcode" style="white-space:nowrap;">Szukaj kodu</button>
             </div>
           </div>
+
+          <details class="scanner-diag">
+            <summary><span>Diagnostyka skanera</span><span style="color:var(--accent);font-size:11px;">Rozwiń</span></summary>
+            <div class="diag-grid" id="scannerDiagGrid"></div>
+          </details>
         `;
 
+        const videoEl = box.querySelector('#scannerVideo');
+        const reticleEl = box.querySelector('#scannerReticle');
+        const placeholderEl = box.querySelector('#scannerPlaceholder');
+        const placeholderTextEl = box.querySelector('#scannerPlaceholderText');
         const msgEl = box.querySelector('#scannerMsg');
+        const camControls = box.querySelector('#camControls');
         const camBtn = box.querySelector('#btnStartCam');
-        const fileInp = box.querySelector('#barcodeFileInp');
+        const switchBtn = box.querySelector('#btnSwitchCam');
+        const torchBtn = box.querySelector('#btnTorch');
+        const pickInp = box.querySelector('#barcodePickFile');
+        const capInp = box.querySelector('#barcodeCapFile');
+        const thumbBox = box.querySelector('#scannerThumbBox');
+        const thumbImg = box.querySelector('#scannerThumbImg');
+        const thumbSpin = box.querySelector('#scannerThumbSpin');
+        const thumbText = box.querySelector('#scannerThumbText');
         const manualInp = box.querySelector('#manualBarcodeInp');
         const manualBtn = box.querySelector('#btnManualBarcode');
+        const diagGrid = box.querySelector('#scannerDiagGrid');
+
+        const renderDiag = () => {
+          diagGrid.innerHTML = `
+            <span>HTTPS / secure context:</span><strong style="color:${isSecure ? 'var(--green)' : '#fde68a'}">${isSecure ? 'TAK' : 'NIE'}</strong>
+            <span>API kamery (getUserMedia):</span><strong style="color:${hasMedia ? 'var(--green)' : '#fca5a5'}">${hasMedia ? 'TAK' : 'NIE'}</strong>
+            <span>BarcodeDetector:</span><strong>${esc(scannerDiag.barcodeDetector)}</strong>
+            <span>ZXing CDN:</span><strong>${esc(scannerDiag.zxing)}</strong>
+            <span>Wbudowany EAN-13/8:</span><strong style="color:var(--green)">${esc(scannerDiag.pureJs)}</strong>
+            <span>Ostatnia rozdzielczość:</span><strong>${esc(scannerDiag.lastRes)}</strong>
+            <span>Sprawdzone przebiegi:</span><strong>${scannerDiag.attempts}</strong>
+            <span>Trafiony silnik:</span><strong>${esc(scannerDiag.lastEngine)}</strong>
+            <span>Ostatni błąd:</span><strong style="color:${scannerDiag.lastError === 'brak' ? 'var(--muted)' : '#fca5a5'}">${esc(scannerDiag.lastError)}</strong>
+          `;
+        };
+        onDiagUpdate = renderDiag;
+        getNativeDetector().then(renderDiag);
+        renderDiag();
+
+        const syncCamControls = () => {
+          const anyVisible = !camBtn.classList.contains('hidden')
+            || !switchBtn.classList.contains('hidden')
+            || !torchBtn.classList.contains('hidden');
+          camControls.classList.toggle('hidden', !anyVisible);
+        };
 
         const handleCode = async (rawCode) => {
           const clean = normalizeBarcode(rawCode);
           if (!clean) { showToast('Wpisz poprawny kod kreskowy'); return; }
           if (isHandlingScan) return;
           isHandlingScan = true;
+          try { if (navigator.vibrate) navigator.vibrate(60); } catch (_) {}
           await stopBarcodeScanner();
           isHandlingScan = false;
           onCodeFound(clean);
         };
 
-        camBtn.addEventListener('click', async () => {
-          if (isScannerRunning) {
-            await stopBarcodeScanner();
-            camBtn.textContent = 'Uruchom kamerę';
-            msgEl.textContent = 'Kamera zatrzymana.';
+        const startCamera = async () => {
+          if (!isSecure) {
+            msgEl.innerHTML = '<span style="color:#fde68a;">Kamera wymaga adresu HTTPS (np. GitHub Pages). Użyj zdjęcia lub wpisz kod ręcznie.</span>';
+            updateDiag({ lastError: 'brak HTTPS (insecure context)' });
             return;
           }
-          if (!window.Html5Qrcode) {
-            msgEl.innerHTML = '<span style="color:#fca5a5;">Biblioteka skanera nie załadowała się (sprawdź internet). Wpisz kod ręcznie poniżej.</span>';
-            return;
-          }
-          if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-            msgEl.innerHTML = '<span style="color:#fde68a;">Kamera na iPhone wymaga HTTPS (np. GitHub Pages). Użyj „Skanuj ze zdjęcia” lub wpisz kod ręcznie.</span>';
+          if (!hasMedia) {
+            msgEl.innerHTML = '<span style="color:#fca5a5;">Ta przeglądarka nie udostępnia API kamery. Użyj zdjęcia lub wpisz kod ręcznie.</span>';
+            updateDiag({ lastError: 'brak getUserMedia' });
             return;
           }
 
+          stopBarcodeScanner();
+          onDiagUpdate = renderDiag;
+          const mySession = ++activeScannerSessionId;
+          thumbBox.classList.add('hidden');
+          placeholderEl.classList.remove('hidden');
+          if (placeholderTextEl) placeholderTextEl.textContent = 'Uruchamianie kamery…';
+          reticleEl.classList.add('hidden');
+          camBtn.classList.add('hidden');
+          switchBtn.classList.add('hidden');
+          torchBtn.classList.add('hidden');
+          syncCamControls();
+          msgEl.textContent = 'Uruchamianie kamery…';
+          ensureZXing(); // non-blocking prefetch
+
+          const constraints = currentDeviceId
+            ? { video: { deviceId: { exact: currentDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }
+            : { video: { facingMode: { ideal: currentFacingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+
+          let stream = null;
           try {
-            if (!html5QrcodeInstance) {
-              html5QrcodeInstance = new Html5Qrcode('barcode-reader');
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+          } catch (err1) {
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            } catch (err2) {
+              const name = (err2 && err2.name) || (err1 && err1.name) || 'Error';
+              let human = 'Nie udało się uruchomić kamery.';
+              if (name === 'NotAllowedError' || name === 'PermissionDeniedError') human = 'Brak zgody na dostęp do kamery w Safari.';
+              else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') human = 'Nie wykryto kamery w urządzeniu.';
+              else if (name === 'NotReadableError' || name === 'TrackStartError') human = 'Kamera jest zajęta przez inną aplikację.';
+              if (placeholderTextEl) placeholderTextEl.textContent = human;
+              msgEl.innerHTML = `<span style="color:#fca5a5;">${esc(human)}</span>`;
+              updateDiag({ lastError: `${name}: ${err2 && err2.message || ''}` });
+              camBtn.textContent = 'Ponów kamerę';
+              camBtn.classList.remove('hidden');
+              syncCamControls();
+              return;
             }
-            const mySession = ++activeScannerSessionId;
-            msgEl.textContent = 'Uruchamianie tylnej kamery...';
-            const formats = [
-              Html5QrcodeSupportedFormats.EAN_13,
-              Html5QrcodeSupportedFormats.EAN_8,
-              Html5QrcodeSupportedFormats.UPC_A,
-              Html5QrcodeSupportedFormats.UPC_E,
-              Html5QrcodeSupportedFormats.CODE_128,
-              Html5QrcodeSupportedFormats.CODE_39
-            ];
-            await html5QrcodeInstance.start(
-              { facingMode: 'environment' },
-              {
-                fps: 10,
-                qrbox: (w, h) => ({ width: Math.min(280, Math.floor(w * 0.85)), height: Math.min(130, Math.floor(h * 0.5)) }),
-                formatsToSupport: formats
-              },
-              (decodedText) => {
-                if (mySession !== activeScannerSessionId) return;
-                handleCode(decodedText);
-              },
-              () => {}
-            );
-            isScannerRunning = true;
-            camBtn.textContent = 'Zatrzymaj kamerę';
-            msgEl.textContent = 'Skieruj kamerę na kod kreskowy.';
-            const videoEl = box.querySelector('#barcode-reader video');
-            if (videoEl) {
-              videoEl.setAttribute('playsinline', 'true');
-              videoEl.setAttribute('muted', 'true');
+          }
+
+          if (mySession !== activeScannerSessionId) {
+            stream.getTracks().forEach(t => t.stop());
+            return;
+          }
+
+          scannerStream = stream;
+          videoEl.srcObject = stream;
+          videoEl.setAttribute('playsinline', 'true');
+          videoEl.setAttribute('webkit-playsinline', 'true');
+          videoEl.muted = true;
+          try { await videoEl.play(); } catch (_) {}
+
+          isScannerRunning = true;
+          placeholderEl.classList.add('hidden');
+          reticleEl.classList.remove('hidden');
+          camBtn.classList.add('hidden');
+          updateDiag({ attempts: 0, lastError: 'brak', lastEngine: '—' });
+
+          // Detect multiple cameras & torch capability
+          try {
+            const devs = await navigator.mediaDevices.enumerateDevices();
+            videoDevices = devs.filter(d => d.kind === 'videoinput');
+            switchBtn.classList.toggle('hidden', videoDevices.length < 2);
+          } catch (_) {}
+
+          const track = stream.getVideoTracks()[0];
+          const caps = track && typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
+          torchBtn.classList.toggle('hidden', !caps || !caps.torch);
+          syncCamControls();
+
+          // Initialize offscreen canvases and frame-scanning loop
+          const offCanvas = document.createElement('canvas');
+          const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+          const bandCanvas = document.createElement('canvas');
+          const bandCtx = bandCanvas.getContext('2d', { willReadFrequently: true });
+          let busy = false;
+
+          scannerTimer = setInterval(async () => {
+            if (!isScannerRunning || isHandlingScan || busy || mySession !== activeScannerSessionId) return;
+            const vw = videoEl.videoWidth;
+            const vh = videoEl.videoHeight;
+            if (vw < 10 || vh < 10 || videoEl.readyState < 2) return;
+            if (!bandCtx || !offCtx) return;
+
+            busy = true;
+            try {
+              if (scannerDiag.lastRes !== `${vw}×${vh} (wideo)`) {
+                updateDiag({ lastRes: `${vw}×${vh} (wideo)` });
+              }
+              // 1. Center band (fast & sharp for barcode)
+              const bw = Math.floor(vw * 0.86);
+              const bh = Math.floor(vh * 0.44);
+              const bx = Math.floor((vw - bw) / 2);
+              const by = Math.floor((vh - bh) / 2);
+              bandCanvas.width = Math.min(1000, bw);
+              bandCanvas.height = Math.round(bh * (bandCanvas.width / bw));
+              bandCtx.drawImage(videoEl, bx, by, bw, bh, 0, 0, bandCanvas.width, bandCanvas.height);
+              let hit = await decodeCanvasAllLayers(bandCanvas);
+
+              // 2. Fallback to full frame every other tick
+              if (!hit && scannerDiag.attempts % 2 === 0) {
+                offCanvas.width = Math.min(1000, vw);
+                offCanvas.height = Math.round(vh * (offCanvas.width / vw));
+                offCtx.drawImage(videoEl, 0, 0, offCanvas.width, offCanvas.height);
+                hit = await decodeCanvasAllLayers(offCanvas);
+              }
+              if (hit && mySession === activeScannerSessionId) {
+                await handleCode(hit);
+              }
+            } catch (err) {
+              updateDiag({ lastError: String(err && err.message || err) });
+            } finally {
+              busy = false;
             }
+          }, 220);
+
+          msgEl.textContent = 'Skieruj czerwoną linię na kod kreskowy.';
+        };
+
+        camBtn.addEventListener('click', () => {
+          startCamera();
+        });
+
+        switchBtn.addEventListener('click', async () => {
+          if (videoDevices.length < 2) return;
+          const idx = currentDeviceId ? videoDevices.findIndex(d => d.deviceId === currentDeviceId) : -1;
+          const next = videoDevices[(idx + 1) % videoDevices.length];
+          currentDeviceId = next.deviceId;
+          await startCamera();
+        });
+
+        torchBtn.addEventListener('click', async () => {
+          if (!scannerStream) return;
+          const track = scannerStream.getVideoTracks()[0];
+          if (!track || typeof track.applyConstraints !== 'function') return;
+          try {
+            torchEnabled = !torchEnabled;
+            await track.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+            torchBtn.textContent = torchEnabled ? 'Latarka: WŁ' : 'Latarka';
           } catch (_) {
-            isScannerRunning = false;
-            camBtn.textContent = 'Uruchom kamerę';
-            msgEl.innerHTML = '<span style="color:#fca5a5;">Brak dostępu do kamery. Sprawdź uprawnienia w Safari albo użyj zdjęcia / ręcznego wpisania.</span>';
+            torchEnabled = false;
           }
         });
 
-        fileInp.addEventListener('change', async (e) => {
+        const handleImageFile = async (e) => {
           const file = e.target.files && e.target.files[0];
           if (!file) return;
-          if (isScannerRunning) await stopBarcodeScanner();
-          if (!window.Html5Qrcode) {
-            showToast('Brak biblioteki skanera — wpisz kod ręcznie');
-            e.target.value = '';
-            return;
+          if (isScannerRunning) {
+            stopBarcodeScanner();
+            onDiagUpdate = renderDiag;
+            reticleEl.classList.add('hidden');
+            placeholderEl.classList.remove('hidden');
+            if (placeholderTextEl) placeholderTextEl.textContent = 'Analizuję wybrane zdjęcie…';
+            switchBtn.classList.add('hidden');
+            torchBtn.classList.add('hidden');
+            syncCamControls();
           }
-          msgEl.textContent = 'Analizowanie zdjęcia...';
+          const previewUrl = URL.createObjectURL(file);
+          thumbImg.src = previewUrl;
+          thumbBox.classList.remove('hidden');
+          thumbSpin.classList.remove('hidden');
+          thumbText.textContent = 'Analizuję zdjęcie…';
+          msgEl.textContent = 'Sprawdzam zdjęcie wieloma etapami (normalne, kontrast, obroty)…';
           try {
-            if (!html5QrcodeInstance) {
-              html5QrcodeInstance = new Html5Qrcode('barcode-reader');
+            const hit = await decodePhotoMultiStage(file);
+            URL.revokeObjectURL(previewUrl);
+            thumbSpin.classList.add('hidden');
+            if (hit) {
+              thumbText.textContent = `Znaleziono: ${hit}`;
+              await handleCode(hit);
+            } else {
+              thumbText.textContent = 'Nie odczytano kodu';
+              msgEl.innerHTML = '<span style="color:#fde68a;">Nie udało się odczytać kodu ze zdjęcia. Zrób zdjęcie bliżej, prosto, przy dobrym świetle bez odblasku — lub wpisz kod ręcznie poniżej.</span>';
+              if (placeholderTextEl) placeholderTextEl.textContent = 'Nie odczytano kodu ze zdjęcia.';
+              if (isSecure && hasMedia) {
+                camBtn.textContent = 'Wznów kamerę';
+                camBtn.classList.remove('hidden');
+                syncCamControls();
+              }
             }
-            const decoded = await html5QrcodeInstance.scanFile(file, false);
-            await handleCode(decoded);
-          } catch (_) {
-            msgEl.innerHTML = '<span style="color:#fde68a;">Nie udało się odczytać kodu ze zdjęcia. Spróbuj ostrzejszego ujęcia lub wpisz numer ręcznie.</span>';
+          } catch (err) {
+            URL.revokeObjectURL(previewUrl);
+            thumbSpin.classList.add('hidden');
+            thumbText.textContent = 'Błąd odczytu zdjęcia';
+            updateDiag({ lastError: String(err && err.message || err) });
+            msgEl.innerHTML = '<span style="color:#fca5a5;">Błąd przetwarzania zdjęcia. Wpisz kod ręcznie poniżej.</span>';
+            if (placeholderTextEl) placeholderTextEl.textContent = 'Błąd odczytu zdjęcia.';
+            if (isSecure && hasMedia) {
+              camBtn.textContent = 'Wznów kamerę';
+              camBtn.classList.remove('hidden');
+              syncCamControls();
+            }
           }
           e.target.value = '';
-        });
+        };
+
+        pickInp.addEventListener('change', handleImageFile);
+        capInp.addEventListener('change', handleImageFile);
 
         manualBtn.addEventListener('click', () => handleCode(manualInp.value));
         manualInp.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') { e.preventDefault(); handleCode(manualInp.value); }
         });
+
+        // Auto-start camera immediately when scanner opens
+        if (isSecure && hasMedia) {
+          startCamera();
+        }
       }
 
       function openBarcodeScannerModal({ mode = 'meal', defaultMealId = 'breakfast', excludeFoodId = null, onRepoScanned = null } = {}) {
@@ -2909,19 +3195,20 @@
           `;
 
           body.querySelector('#feScanBtn').addEventListener('click', () => {
+            // Capture current field values before the scanner replaces modalBody
+            const draft = {
+              name: body.querySelector('#feName').value,
+              baseGrams: parseNum(body.querySelector('#feBase').value, 100),
+              kcal: parseNum(body.querySelector('#feKcal').value, 0),
+              protein: parseNum(body.querySelector('#feP').value, 0),
+              carbs: parseNum(body.querySelector('#feC').value, 0),
+              fat: parseNum(body.querySelector('#feF').value, 0)
+            };
             openBarcodeScannerModal({
               mode: 'repo',
               excludeFoodId: existing ? existing.id : null,
               onRepoScanned: ({ code, off }) => {
-                const next = off && off.found ? off.product : {
-                  name: body.querySelector('#feName').value,
-                  barcode: code,
-                  baseGrams: parseNum(body.querySelector('#feBase').value, 100),
-                  kcal: parseNum(body.querySelector('#feKcal').value, 0),
-                  protein: parseNum(body.querySelector('#feP').value, 0),
-                  carbs: parseNum(body.querySelector('#feC').value, 0),
-                  fat: parseNum(body.querySelector('#feF').value, 0)
-                };
+                const next = off && off.found ? off.product : { ...draft, barcode: code };
                 openFoodEditorModal(existing ? existing.id : null, next);
               }
             });
@@ -3312,6 +3599,546 @@
             showToast(existing ? 'Zaktualizowano ćwiczenie' : 'Dodano do bazy');
           });
         });
+      }
+
+      // ============================================================
+      // RENDERING VIEWS
+      // ============================================================
+      function renderHeader() {
+        const info = formatDateHeader(selectedDate);
+        const mainEl = document.getElementById('headerDateMain');
+        const subEl = document.getElementById('headerDateSub');
+        const todayBtn = document.getElementById('headerTodayBtn');
+
+        if (mainEl) mainEl.textContent = info.main;
+        if (subEl) subEl.textContent = info.sub;
+        if (todayBtn) todayBtn.classList.toggle('hidden', selectedDate === toDateKey(new Date()));
+
+        document.querySelectorAll('.tab-view').forEach(sec => {
+          sec.classList.toggle('active', sec.id === `tab-${activeTab}`);
+        });
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === activeTab);
+        });
+      }
+
+      function renderDietTab() {
+        document.querySelectorAll('#tab-diet .segmented .seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.sub === dietSub);
+        });
+        const container = document.getElementById('dietContent');
+        if (!container) return;
+
+        if (dietSub === 'log') {
+          const totals = getDietDayTotals(selectedDate);
+          const g = state.goals;
+          const remKcal = g.kcal - totals.kcal;
+          const pct = (val, target) => target > 0 ? Math.min(100, Math.round((val / target) * 100)) : 0;
+          const kcalOver = totals.kcal > g.kcal;
+          const day = state.dietLogs[selectedDate] || {};
+
+          const mealsHtml = MEAL_TYPES.map(m => {
+            const entries = Array.isArray(day[m.id]) ? day[m.id] : [];
+            const sum = entries.reduce((acc, it) => ({
+              kcal: acc.kcal + parseNum(it.kcal, 0),
+              protein: acc.protein + parseNum(it.protein, 0),
+              carbs: acc.carbs + parseNum(it.carbs, 0),
+              fat: acc.fat + parseNum(it.fat, 0)
+            }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+
+            return `
+              <div class="meal-card">
+                <div class="meal-head">
+                  <div style="min-width:0;flex:1;">
+                    <div class="meal-title">
+                      <span>${esc(m.label)}</span>
+                      ${entries.length > 0 ? `<span class="badge badge-green">${fmtInt(sum.kcal)} kcal</span>` : ''}
+                    </div>
+                    ${entries.length > 0 ? `<div class="card-sub">B ${fmtNum(sum.protein)}g • W ${fmtNum(sum.carbs)}g • T ${fmtNum(sum.fat)}g</div>` : ''}
+                  </div>
+                  <div style="display:flex;gap:6px;flex-shrink:0;">
+                    <button class="icon-btn sm" data-action="open-scanner-meal" data-meal-id="${esc(m.id)}" aria-label="Skanuj kod kreskowy">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
+                    </button>
+                    <button class="btn btn-sm btn-accent-soft" data-action="open-add-meal" data-meal-id="${esc(m.id)}">+ Dodaj</button>
+                  </div>
+                </div>
+                ${entries.length === 0
+                  ? `<div class="empty-inline">Brak wpisów w tym posiłku.</div>`
+                  : entries.map(it => `
+                    <div class="meal-entry">
+                      <div class="entry-main">
+                        <div class="entry-name">${esc(it.name)}</div>
+                        <div class="entry-meta">${fmtNum(it.grams)}g • B ${fmtNum(it.protein)}g / W ${fmtNum(it.carbs)}g / T ${fmtNum(it.fat)}g</div>
+                      </div>
+                      <div class="entry-right">
+                        <span class="entry-kcal">${fmtInt(it.kcal)} kcal</span>
+                        <button class="icon-btn sm" data-action="edit-meal-entry" data-meal-id="${esc(m.id)}" data-entry-id="${esc(it.id)}" aria-label="Edytuj wpis">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                        </button>
+                        <button class="icon-btn sm danger" data-action="delete-meal-entry" data-meal-id="${esc(m.id)}" data-entry-id="${esc(it.id)}" aria-label="Usuń wpis">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  `).join('')}
+              </div>
+            `;
+          }).join('');
+
+          container.innerHTML = `
+            <div class="card">
+              <div class="kcal-row">
+                <div>
+                  <span class="kcal-big">${fmtInt(totals.kcal)}</span>
+                  <span style="color:var(--muted);font-size:14px;font-weight:600;"> / ${fmtInt(g.kcal)} kcal</span>
+                </div>
+                <span class="kcal-rem" style="color:${kcalOver ? '#fca5a5' : 'var(--green)'};">
+                  ${kcalOver ? `+${fmtInt(Math.abs(remKcal))} ponad cel` : `Zostało ${fmtInt(remKcal)} kcal`}
+                </span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${pct(totals.kcal, g.kcal)}%;background:${kcalOver ? 'var(--danger)' : 'var(--green)'};"></div>
+              </div>
+              <div class="macros-grid">
+                <div class="macro-box">
+                  <div class="macro-top"><span style="color:var(--accent)">Białko</span><span>${fmtNum(totals.protein, 0)}/${fmtInt(g.protein)}g</span></div>
+                  <div class="progress-track"><div class="progress-fill" style="width:${pct(totals.protein, g.protein)}%;background:var(--accent);"></div></div>
+                </div>
+                <div class="macro-box">
+                  <div class="macro-top"><span style="color:var(--carbs)">Węgle</span><span>${fmtNum(totals.carbs, 0)}/${fmtInt(g.carbs)}g</span></div>
+                  <div class="progress-track"><div class="progress-fill" style="width:${pct(totals.carbs, g.carbs)}%;background:var(--carbs);"></div></div>
+                </div>
+                <div class="macro-box">
+                  <div class="macro-top"><span style="color:var(--fat)">Tłuszcze</span><span>${fmtNum(totals.fat, 0)}/${fmtInt(g.fat)}g</span></div>
+                  <div class="progress-track"><div class="progress-fill" style="width:${pct(totals.fat, g.fat)}%;background:var(--fat);"></div></div>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-accent-soft btn-block" data-action="open-scanner-meal" data-meal-id="breakfast">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
+              Skanuj kod kreskowy / wyszukaj EAN
+            </button>
+            ${mealsHtml}
+          `;
+        } else {
+          const q = foodSearchQuery.toLowerCase();
+          const filtered = state.foods.filter(f => {
+            if (foodFilterOnlyBarcode && !f.barcode) return false;
+            if (!q) return true;
+            return f.name.toLowerCase().includes(q) || (f.barcode && f.barcode.toLowerCase().includes(q));
+          });
+
+          container.innerHTML = `
+            <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+              <input id="foodBaseSearch" placeholder="Szukaj po nazwie lub kodzie kreskowym..." value="${esc(foodSearchQuery)}" />
+              <div class="segmented">
+                <button class="seg-btn ${!foodFilterOnlyBarcode ? 'active' : ''}" data-action="set-food-filter" data-filter="all">Wszystkie (${state.foods.length})</button>
+                <button class="seg-btn ${foodFilterOnlyBarcode ? 'active' : ''}" data-action="set-food-filter" data-filter="barcode">Z kodem (${state.foods.filter(f => Boolean(f.barcode)).length})</button>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button class="btn btn-green" data-action="open-food-editor">+ Nowy produkt</button>
+                <button class="btn btn-accent-soft" data-action="open-scanner-repo">Skanuj do bazy</button>
+              </div>
+            </div>
+            ${state.foods.length === 0
+              ? `<div class="card empty-state">
+                  <div style="font-weight:700;color:var(--text);">Twoja baza posiłków jest pusta</div>
+                  <div class="card-sub">Dodaj produkt ręcznie albo zeskanuj kod kreskowy, aby mieć go pod ręką na przyszłość.</div>
+                </div>`
+              : filtered.length === 0
+                ? `<div class="card empty-state"><div>Brak produktów pasujących do filtra.</div></div>`
+                : `<div style="display:flex;flex-direction:column;gap:8px;">
+                    ${filtered.map(f => `
+                      <div class="db-item">
+                        <div class="db-item-main">
+                          <div class="db-item-title" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span>${esc(f.name)}</span>
+                            ${f.barcode ? `<span class="badge badge-barcode">${esc(f.barcode)}</span>` : ''}
+                          </div>
+                          <div class="db-item-sub">${fmtNum(f.baseGrams)}g • ${fmtInt(f.kcal)} kcal • B ${fmtNum(f.protein)} / W ${fmtNum(f.carbs)} / T ${fmtNum(f.fat)}</div>
+                        </div>
+                        <div style="display:flex;gap:6px;flex-shrink:0;">
+                          <button class="icon-btn sm" data-action="open-food-editor" data-food-id="${esc(f.id)}" aria-label="Edytuj produkt">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                          </button>
+                          <button class="icon-btn sm danger" data-action="delete-food-db" data-food-id="${esc(f.id)}" aria-label="Usuń produkt">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                          </button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>`}
+          `;
+        }
+      }
+
+      function renderWorkoutTab() {
+        document.querySelectorAll('#tab-workout .segmented .seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.sub === workoutSub);
+        });
+        const container = document.getElementById('workoutContent');
+        if (!container) return;
+
+        if (workoutSub === 'log') {
+          const dayWorkouts = getWorkoutsForDay(selectedDate);
+
+          const templatesSection = `
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <h2 class="card-title">Treningi dnia</h2>
+                  <div class="card-sub">Dodaj nowy trening lub użyj zapisanego szablonu.</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn btn-sm btn-secondary" data-action="open-manage-templates">Szablony</button>
+                  <button class="btn btn-sm btn-primary" data-action="open-new-workout">+ Nowy</button>
+                </div>
+              </div>
+              ${state.workoutTemplates.length > 0 ? `
+                <label class="checkbox-row" style="margin-top:10px;padding:8px 10px;">
+                  <input type="checkbox" id="reuseAutoFillChk" checked />
+                  <span style="font-size:13px;">Auto-uzupełnij ostatnie wyniki serii przy użyciu szablonu</span>
+                </label>
+                <div class="templates-grid">
+                  ${state.workoutTemplates.map(t => `
+                    <button class="template-tile" data-action="apply-template" data-template-id="${esc(t.id)}">
+                      <span class="color-dot" style="background:${esc(t.color)}"></span>
+                      <div class="template-tile-text">
+                        <div class="template-tile-name">${esc(t.name)}</div>
+                        <div class="template-tile-sub">${t.exerciseIds.length} ćwiczeń</div>
+                      </div>
+                    </button>
+                  `).join('')}
+                </div>
+              ` : `<div class="card-sub" style="margin-top:8px;">Nie masz jeszcze zapisanych szablonów treningów. Utwórz trening i zapisz go jako szablon do wielokrotnego użycia.</div>`}
+            </div>
+          `;
+
+          const workoutsHtml = dayWorkouts.length === 0
+            ? `<div class="card empty-state">
+                <div style="font-weight:700;color:var(--text);">Brak treningu w tym dniu</div>
+                <div class="card-sub">Kliknij „+ Nowy” lub wybierz gotowy szablon powyżej.</div>
+                <button class="btn btn-primary" data-action="open-new-workout">+ Dodaj trening</button>
+              </div>`
+            : dayWorkouts.map(wk => {
+              const totalSets = wk.exercises.reduce((sum, ex) => sum + ex.sets.length, 0);
+              const doneSets = wk.exercises.reduce((sum, ex) => sum + ex.sets.filter(s => s.done).length, 0);
+              const contrast = getContrastText(wk.color);
+
+              return `
+                <div class="workout-card">
+                  <div class="workout-card-head">
+                    <div class="workout-head-top">
+                      <div class="workout-badge-title">
+                        <span class="workout-name-pill" style="background:${esc(wk.color)};color:${contrast};">${esc(wk.name)}</span>
+                      </div>
+                      <div style="display:flex;gap:6px;flex-shrink:0;">
+                        <button class="icon-btn sm" data-action="save-workout-as-template" data-workout-id="${esc(wk.id)}" aria-label="Zapisz jako szablon" title="Zapisz jako szablon">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        </button>
+                        <button class="icon-btn sm" data-action="edit-workout-meta" data-workout-id="${esc(wk.id)}" aria-label="Edytuj nazwę i kolor">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                        </button>
+                        <button class="icon-btn sm danger" data-action="delete-workout" data-workout-id="${esc(wk.id)}" aria-label="Usuń trening">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <span class="card-sub">${wk.exercises.length} ćwiczeń • ${totalSets} serii • ${doneSets} ukończ.</span>
+                      <button class="btn btn-sm btn-accent-soft" data-action="open-add-ex-to-workout" data-workout-id="${esc(wk.id)}">+ Dodaj ćwiczenie</button>
+                    </div>
+                  </div>
+                  <div class="workout-body">
+                    ${wk.exercises.length === 0
+                      ? `<div class="empty-inline">Brak ćwiczeń. Kliknij „+ Dodaj ćwiczenie”.</div>`
+                      : wk.exercises.map((ex, idx) => {
+                        const prev = findPreviousExerciseSets(ex.exerciseId, selectedDate, wk.id);
+                        return `
+                          <div class="ex-block">
+                            <div class="ex-head">
+                              <div class="ex-title-wrap">
+                                <div class="ex-title">
+                                  ${esc(ex.name)}
+                                  ${ex.muscle ? `<span class="badge badge-accent" style="margin-left:4px;">${esc(ex.muscle)}</span>` : ''}
+                                </div>
+                                ${ex.note ? `<div class="ex-last-hint">${esc(ex.note)}</div>` : ''}
+                                <div class="ex-last-hint">${prev ? `Ostatnio (${esc(prev.date)}): ${esc(formatSetsShort(prev.sets))}` : 'Brak wcześniejszej historii'}</div>
+                              </div>
+                              <div class="ex-head-actions">
+                                ${idx > 0 ? `<button class="icon-btn sm" data-action="move-ex-up" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}" aria-label="W górę">↑</button>` : ''}
+                                ${idx < wk.exercises.length - 1 ? `<button class="icon-btn sm" data-action="move-ex-down" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}" aria-label="W dół">↓</button>` : ''}
+                                <button class="btn-del-ex" data-action="delete-ex-instance" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}" aria-label="Usuń ćwiczenie">Usuń</button>
+                              </div>
+                            </div>
+                            ${prev ? `<button class="btn btn-sm btn-accent-soft" style="align-self:flex-start;" data-action="pull-prev-sets" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}">Zaciągnij ostatni wynik (${prev.sets.length} serii)</button>` : ''}
+                            <div class="sets-header">
+                              <span>#</span><span>kg</span><span>Powt.</span><span>RIR</span><span>OK</span><span></span>
+                            </div>
+                            ${ex.sets.map((s, si) => `
+                              <div class="set-row ${s.done ? 'done' : ''}" data-set-row="1">
+                                <span class="set-num">${si + 1}</span>
+                                <input type="text" inputmode="decimal" placeholder="kg" value="${esc(s.weight)}" data-set-input="weight" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" />
+                                <input type="text" inputmode="numeric" placeholder="powt" value="${esc(s.reps)}" data-set-input="reps" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" />
+                                <input type="text" inputmode="decimal" placeholder="RIR" value="${esc(s.rir)}" data-set-input="rir" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" />
+                                <div class="set-check-cell">
+                                  <input type="checkbox" ${s.done ? 'checked' : ''} data-set-input="done" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" aria-label="Seria ukończona" />
+                                </div>
+                                <button class="set-del-btn" data-action="delete-set" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}" data-set-id="${esc(s.id)}" aria-label="Usuń serię">✕</button>
+                              </div>
+                            `).join('')}
+                            <button class="btn btn-sm btn-secondary btn-block" data-action="add-set" data-workout-id="${esc(wk.id)}" data-ex-instance-id="${esc(ex.instanceId)}">+ Dodaj serię</button>
+                          </div>
+                        `;
+                      }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+          container.innerHTML = templatesSection + workoutsHtml;
+        } else {
+          const q = exerciseSearchQuery.toLowerCase();
+          const filtered = state.exercises.filter(ex =>
+            !q || ex.name.toLowerCase().includes(q) || (ex.muscle || '').toLowerCase().includes(q)
+          );
+
+          container.innerHTML = `
+            <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <h2 class="card-title">Baza ćwiczeń (${state.exercises.length})</h2>
+                <button class="btn btn-sm btn-primary" data-action="open-exercise-editor">+ Nowe ćwiczenie</button>
+              </div>
+              <input id="exerciseBaseSearch" placeholder="Szukaj po nazwie lub partii..." value="${esc(exerciseSearchQuery)}" />
+              ${state.exercises.length === 0
+                ? `<div class="empty-inline">Baza ćwiczeń jest pusta. Dodaj swoje pierwsze ćwiczenie.</div>`
+                : filtered.length === 0
+                  ? `<div class="empty-inline">Brak wyników.</div>`
+                  : `<div style="display:flex;flex-direction:column;gap:8px;">
+                      ${filtered.map(ex => {
+                        const prev = findPreviousExerciseSets(ex.id, '9999-12-31');
+                        return `
+                          <div class="db-item">
+                            <div class="db-item-main">
+                              <div class="db-item-title">${esc(ex.name)} ${ex.muscle ? `<span class="badge badge-accent">${esc(ex.muscle)}</span>` : ''}</div>
+                              <div class="db-item-sub">${prev ? `Ostatnio (${esc(prev.date)}): ${esc(formatSetsShort(prev.sets))}` : 'brak historii'}${ex.note ? ` • ${esc(ex.note)}` : ''}</div>
+                            </div>
+                            <div style="display:flex;gap:6px;flex-shrink:0;">
+                              <button class="icon-btn sm" data-action="open-exercise-editor" data-exercise-id="${esc(ex.id)}" aria-label="Edytuj ćwiczenie">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                              </button>
+                              <button class="icon-btn sm danger" data-action="delete-exercise-db" data-exercise-id="${esc(ex.id)}" aria-label="Usuń ćwiczenie">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                              </button>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>`}
+            </div>
+
+            <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <h2 class="card-title">Szablony treningów (${state.workoutTemplates.length})</h2>
+                <button class="btn btn-sm btn-primary" data-action="open-template-editor">+ Nowy szablon</button>
+              </div>
+              ${state.workoutTemplates.length === 0
+                ? `<div class="empty-inline">Brak zapisanych szablonów treningów.</div>`
+                : `<div style="display:flex;flex-direction:column;gap:8px;">
+                    ${state.workoutTemplates.map(t => `
+                      <div class="db-item">
+                        <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+                          <span class="color-dot" style="background:${esc(t.color)}"></span>
+                          <div class="db-item-main">
+                            <div class="db-item-title">${esc(t.name)}</div>
+                            <div class="db-item-sub">${t.exerciseIds.length} ćwiczeń</div>
+                          </div>
+                        </div>
+                        <div style="display:flex;gap:6px;flex-shrink:0;">
+                          <button class="icon-btn sm" data-action="open-template-editor" data-template-id="${esc(t.id)}" aria-label="Edytuj szablon">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                          </button>
+                          <button class="icon-btn sm danger" data-action="delete-template" data-template-id="${esc(t.id)}" aria-label="Usuń szablon">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                          </button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>`}
+            </div>
+          `;
+        }
+      }
+
+      function renderCalendarTab() {
+        const container = document.getElementById('calendarContent');
+        if (!container) return;
+
+        const year = calendarCursor.getFullYear();
+        const month = calendarCursor.getMonth();
+        const firstDay = new Date(year, month, 1);
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+        const todayKey = toDateKey(new Date());
+
+        const legendMap = new Map();
+        state.workoutTemplates.forEach(t => {
+          legendMap.set(`${t.name.toLowerCase()}|${t.color.toLowerCase()}`, { name: t.name, color: t.color });
+        });
+
+        let cellsHtml = '';
+        for (let i = 0; i < startOffset; i++) {
+          cellsHtml += `<div class="cal-cell empty"></div>`;
+        }
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dk = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const dietTotals = getDietDayTotals(dk);
+          const workouts = getWorkoutsForDay(dk);
+          workouts.forEach(w => {
+            legendMap.set(`${w.name.toLowerCase()}|${w.color.toLowerCase()}`, { name: w.name, color: w.color });
+          });
+
+          const cls = ['cal-cell'];
+          if (dk === todayKey) cls.push('today');
+          if (dk === selectedDate) cls.push('selected');
+
+          const pills = workouts.slice(0, 2).map(w => `
+            <span class="cal-pill" style="background:${esc(w.color)};color:${getContrastText(w.color)};">${esc(w.name)}</span>
+          `).join('');
+          const more = workouts.length > 2 ? `<span class="cal-more">+${workouts.length - 2}</span>` : '';
+
+          cellsHtml += `
+            <button type="button" class="${cls.join(' ')}" data-action="cal-pick-date" data-date="${dk}">
+              <div class="cal-day-top">
+                <span class="cal-day-num">${day}</span>
+                ${dietTotals.count > 0 ? `<span class="cal-diet-dot"></span>` : ''}
+              </div>
+              <div class="cal-pills">${pills}${more}</div>
+              ${dietTotals.kcal > 0 ? `<span class="cal-kcal">${fmtInt(dietTotals.kcal)} kcal</span>` : ''}
+            </button>
+          `;
+        }
+
+        const selTotals = getDietDayTotals(selectedDate);
+        const selWorkouts = getWorkoutsForDay(selectedDate);
+        const selHeader = formatDateHeader(selectedDate);
+        const legendItems = Array.from(legendMap.values());
+
+        container.innerHTML = `
+          <div class="card cal-container">
+            <div class="cal-head">
+              <button class="icon-btn sm" data-action="cal-prev-month" aria-label="Poprzedni miesiąc">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="cal-month-title">${esc(MONTHS_FULL[month])} ${year}</div>
+              <button class="icon-btn sm" data-action="cal-next-month" aria-label="Następny miesiąc">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+              </button>
+            </div>
+            <div class="cal-weekdays">${WEEKDAYS_PL.map(w => `<span>${w}</span>`).join('')}</div>
+            <div class="cal-grid">${cellsHtml}</div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <h3 class="card-title">${esc(selHeader.main)}</h3>
+              <div class="card-sub">${esc(selHeader.sub)}</div>
+            </div>
+            <div class="db-item">
+              <div class="db-item-main">
+                <div class="db-item-title">Dieta</div>
+                <div class="db-item-sub">${selTotals.count > 0 ? `${fmtInt(selTotals.kcal)} kcal • B ${fmtNum(selTotals.protein)} / W ${fmtNum(selTotals.carbs)} / T ${fmtNum(selTotals.fat)}` : 'Brak wpisów diety'}</div>
+              </div>
+              <button class="btn btn-sm btn-green-soft" data-action="go-tab" data-tab="diet">Otwórz</button>
+            </div>
+            <div class="db-item" style="align-items:flex-start;">
+              <div class="db-item-main">
+                <div class="db-item-title">Treningi (${selWorkouts.length})</div>
+                ${selWorkouts.length === 0
+                  ? `<div class="db-item-sub">Brak zapisanych treningów</div>`
+                  : `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+                      ${selWorkouts.map(w => {
+                        const sets = w.exercises.reduce((a, ex) => a + ex.sets.length, 0);
+                        return `<span class="badge" style="background:${esc(w.color)};color:${getContrastText(w.color)};">${esc(w.name)} (${w.exercises.length} ćw., ${sets} s.)</span>`;
+                      }).join('')}
+                    </div>`}
+              </div>
+              <button class="btn btn-sm btn-accent-soft" data-action="go-tab" data-tab="workout">Otwórz</button>
+            </div>
+          </div>
+
+          ${legendItems.length > 0 ? `
+            <div class="card">
+              <h3 class="card-title">Legenda kolorów</h3>
+              <div class="legend-wrap">
+                ${legendItems.map(it => `
+                  <span class="legend-chip">
+                    <span class="color-square" style="background:${esc(it.color)}"></span>
+                    ${esc(it.name)}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      function renderSettingsTab() {
+        const container = document.getElementById('settingsContent');
+        if (!container) return;
+
+        const dietDaysCount = Object.values(state.dietLogs).filter(d => {
+          if (!d || typeof d !== 'object') return false;
+          return MEAL_TYPES.some(m => Array.isArray(d[m.id]) && d[m.id].length > 0);
+        }).length;
+        const workoutDaysCount = Object.keys(state.workoutLogs).filter(dk => getWorkoutsForDay(dk).length > 0).length;
+
+        container.innerHTML = `
+          <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+              <h2 class="card-title">Cele dzienne</h2>
+              <div class="card-sub">Wykorzystywane do pasków postępu w zakładce Dieta.</div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>Kalorie (kcal)</label><input id="goalKcal" inputmode="numeric" value="${fmtInt(state.goals.kcal)}" /></div>
+              <div class="field"><label>Białko (g)</label><input id="goalProtein" inputmode="decimal" value="${fmtNum(state.goals.protein)}" /></div>
+              <div class="field"><label>Węglowodany (g)</label><input id="goalCarbs" inputmode="decimal" value="${fmtNum(state.goals.carbs)}" /></div>
+              <div class="field"><label>Tłuszcze (g)</label><input id="goalFat" inputmode="decimal" value="${fmtNum(state.goals.fat)}" /></div>
+            </div>
+            <button class="btn btn-primary btn-block" data-action="save-goals">Zapisz cele</button>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <h2 class="card-title">Statystyki danych lokalnych</h2>
+            <div class="stats-grid">
+              <div class="stat-tile"><div class="stat-val">${state.foods.length}</div><div class="stat-lbl">Produktów w bazie</div></div>
+              <div class="stat-tile"><div class="stat-val">${dietDaysCount}</div><div class="stat-lbl">Dni z dietą</div></div>
+              <div class="stat-tile"><div class="stat-val">${state.exercises.length}</div><div class="stat-lbl">Ćwiczeń w bazie</div></div>
+              <div class="stat-tile"><div class="stat-val">${workoutDaysCount}</div><div class="stat-lbl">Dni treningowych</div></div>
+            </div>
+            <div class="card-sub" style="text-align:center;">Magazyn: <strong>${esc(storageLabel)}</strong></div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <h2 class="card-title">Kopia zapasowa (JSON)</h2>
+              <div class="card-sub">Regularnie zapisuj plik do aplikacji Pliki / iCloud Drive, aby zabezpieczyć historię w Safari.</div>
+            </div>
+            <button class="btn btn-green btn-block" data-action="export-json">Eksportuj kopię JSON</button>
+            <label class="btn btn-secondary btn-block" for="importJsonFile" style="cursor:pointer;">Importuj kopię JSON</label>
+            <input type="file" id="importJsonFile" accept=".json,application/json" class="hidden" />
+            <button class="btn btn-danger btn-block" data-action="clear-all-data">Wyczyść wszystkie dane</button>
+          </div>
+        `;
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderDietTab();
+        renderWorkoutTab();
+        renderCalendarTab();
+        renderSettingsTab();
       }
 
       // ============================================================
