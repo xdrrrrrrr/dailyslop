@@ -1530,7 +1530,9 @@
           kcal: Math.max(0, parseNum(f.kcal, 0)),
           protein: Math.max(0, parseNum(f.protein, 0)),
           carbs: Math.max(0, parseNum(f.carbs, 0)),
-          fat: Math.max(0, parseNum(f.fat, 0))
+          fat: Math.max(0, parseNum(f.fat, 0)),
+          isDish: Boolean(f.isDish), 
+          ingredients: Array.isArray(f.ingredients) ? f.ingredients : []
         })) : [];
 
         const exercises = Array.isArray(raw.exercises) ? raw.exercises.map(e => ({
@@ -3122,6 +3124,208 @@
         });
       }
 
+      function openDishEditorModal(dishId = null) {
+        const existing = dishId ? state.foods.find(f => String(f.id) === String(dishId)) : null;
+        let name = existing ? existing.name : '';
+        let ingredients = existing && Array.isArray(existing.ingredients)
+          ? existing.ingredients.map(i => ({ ...i }))
+          : [];
+        let pickerMode = null; // null | 'db' | 'manual'
+        let search = '';
+
+        const getTotals = () => ingredients.reduce((acc, it) => ({
+          grams: acc.grams + parseNum(it.grams, 0),
+          kcal: acc.kcal + parseNum(it.kcal, 0),
+          protein: acc.protein + parseNum(it.protein, 0),
+          carbs: acc.carbs + parseNum(it.carbs, 0),
+          fat: acc.fat + parseNum(it.fat, 0)
+        }), { grams: 0, kcal: 0, protein: 0, carbs: 0, fat: 0 });
+
+        openModal(existing ? 'Edytuj danie' : 'Nowe danie (przepis)', (body) => {
+          const render = () => {
+            const t = getTotals();
+
+            if (pickerMode === 'db') {
+              const q = search.toLowerCase();
+              const list = state.foods.filter(f =>
+                !f.isDish && (f.name.toLowerCase().includes(q) || (f.barcode && f.barcode.toLowerCase().includes(q)))
+              );
+              body.innerHTML = `
+                <button class="btn btn-sm btn-secondary" id="deBack" style="align-self:flex-start;">← Wróć do dania</button>
+                <input id="deSearch" placeholder="Szukaj produktu..." value="${esc(search)}" />
+                <div class="db-list">
+                  ${list.length === 0 ? `<div class="empty-inline">Brak produktów.</div>` :
+                    list.map(f => `
+                      <button class="db-item" data-pick="${esc(f.id)}" style="text-align:left;">
+                        <div class="db-item-main">
+                          <div class="db-item-title">${esc(f.name)}</div>
+                          <div class="db-item-sub">${fmtNum(f.baseGrams)}g • ${fmtInt(f.kcal)} kcal</div>
+                        </div>
+                        <span style="color:var(--green);font-weight:700;font-size:18px;">+</span>
+                      </button>
+                    `).join('')}
+                </div>
+              `;
+              const sInp = body.querySelector('#deSearch');
+              sInp.addEventListener('input', () => {
+                search = sInp.value;
+                const pos = sInp.selectionStart;
+                render();
+                const next = body.querySelector('#deSearch');
+                if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+              });
+              body.querySelector('#deBack').addEventListener('click', () => { pickerMode = null; render(); });
+              body.querySelectorAll('[data-pick]').forEach(btn => btn.addEventListener('click', () => {
+                const f = state.foods.find(x => String(x.id) === String(btn.dataset.pick));
+                if (!f) return;
+                ingredients.push({
+                  id: uid('ing'),
+                  name: f.name,
+                  grams: f.baseGrams,
+                  kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat,
+                  baseGrams: f.baseGrams, baseKcal: f.kcal, baseProtein: f.protein, baseCarbs: f.carbs, baseFat: f.fat
+                });
+                pickerMode = null;
+                render();
+              }));
+              return;
+            }
+
+            if (pickerMode === 'manual') {
+              body.innerHTML = `
+                <button class="btn btn-sm btn-secondary" id="deBack" style="align-self:flex-start;">← Wróć do dania</button>
+                <div class="form-grid">
+                  <div class="field full"><label>Nazwa składnika</label><input id="imName" placeholder="np. Oliwa" /></div>
+                  <div class="field"><label>Waga (g)</label><input id="imG" inputmode="decimal" value="10" /></div>
+                  <div class="field"><label>Kalorie (kcal)</label><input id="imKcal" inputmode="decimal" value="0" /></div>
+                  <div class="field"><label>Białko (g)</label><input id="imP" inputmode="decimal" value="0" /></div>
+                  <div class="field"><label>Węgle (g)</label><input id="imC" inputmode="decimal" value="0" /></div>
+                  <div class="field full"><label>Tłuszcze (g)</label><input id="imF" inputmode="decimal" value="0" /></div>
+                </div>
+                <button class="btn btn-green btn-block" id="imAdd">Dodaj składnik</button>
+              `;
+              body.querySelector('#deBack').addEventListener('click', () => { pickerMode = null; render(); });
+              body.querySelector('#imAdd').addEventListener('click', () => {
+                const iName = body.querySelector('#imName').value.trim();
+                if (!iName) return showToast('Podaj nazwę składnika');
+                const g = Math.max(1, parseNum(body.querySelector('#imG').value, 100));
+                const k = Math.max(0, parseNum(body.querySelector('#imKcal').value, 0));
+                const p = Math.max(0, parseNum(body.querySelector('#imP').value, 0));
+                const c = Math.max(0, parseNum(body.querySelector('#imC').value, 0));
+                const f = Math.max(0, parseNum(body.querySelector('#imF').value, 0));
+                ingredients.push({
+                  id: uid('ing'), name: iName, grams: g, kcal: k, protein: p, carbs: c, fat: f,
+                  baseGrams: g, baseKcal: k, baseProtein: p, baseCarbs: c, baseFat: f
+                });
+                pickerMode = null;
+                render();
+              });
+              return;
+            }
+
+            body.innerHTML = `
+              <div class="field"><label>Nazwa dania</label><input id="deName" value="${esc(name)}" placeholder="np. Kurczak z ryżem" /></div>
+              <div class="live-preview">
+                <div><div class="lp-val">${fmtInt(t.grams)}g</div><div class="lp-lbl">Całość</div></div>
+                <div><div class="lp-val" style="color:var(--green)">${fmtInt(t.kcal)}</div><div class="lp-lbl">kcal</div></div>
+                <div><div class="lp-val" style="color:var(--protein)">${fmtNum(t.protein)}g</div><div class="lp-lbl">B</div></div>
+                <div><div class="lp-val" style="color:var(--carbs)">${fmtNum(t.carbs)} / <span style="color:var(--fat)">${fmtNum(t.fat)}</span></div><div class="lp-lbl">W / T</div></div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+                <button class="btn btn-sm btn-secondary" id="deAddDb">Z bazy</button>
+                <button class="btn btn-sm btn-secondary" id="deAddMan">Manualnie</button>
+                <button class="btn btn-sm btn-accent-soft" id="deAddScan">Skanuj</button>
+              </div>
+              <div class="db-list" style="max-height:30vh;">
+                ${ingredients.length === 0 ? `<div class="empty-inline">Brak składników. Dodaj powyżej.</div>` :
+                  ingredients.map((it, idx) => `
+                    <div class="db-item">
+                      <div class="db-item-main">
+                        <div class="db-item-title">${esc(it.name)}</div>
+                        <div class="db-item-sub">${fmtInt(it.kcal)} kcal • B ${fmtNum(it.protein)} / W ${fmtNum(it.carbs)} / T ${fmtNum(it.fat)}</div>
+                      </div>
+                      <input type="text" inputmode="decimal" value="${fmtNum(it.grams)}" data-ing-g="${idx}" style="width:68px;padding:6px;text-align:center;" />
+                      <button class="icon-btn sm danger" data-ing-del="${idx}">✕</button>
+                    </div>
+                  `).join('')}
+              </div>
+              <button class="btn btn-green btn-block" id="deSave">Zapisz danie w bazie</button>
+            `;
+
+            body.querySelector('#deName').addEventListener('input', (e) => { name = e.target.value; });
+            body.querySelector('#deAddDb').addEventListener('click', () => { pickerMode = 'db'; render(); });
+            body.querySelector('#deAddMan').addEventListener('click', () => { pickerMode = 'manual'; render(); });
+            body.querySelector('#deAddScan').addEventListener('click', () => {
+              openBarcodeScannerModal({
+                mode: 'repo',
+                onRepoScanned: ({ code, off }) => {
+                  const local = findFoodByBarcode(code);
+                  const p = local || (off && off.found ? off.product : null);
+                  openDishEditorModal(existing ? existing.id : null);
+                  if (p) {
+                    ingredients.push({
+                      id: uid('ing'), name: p.name, grams: p.baseGrams || 100,
+                      kcal: p.kcal, protein: p.protein, carbs: p.carbs, fat: p.fat,
+                      baseGrams: p.baseGrams || 100, baseKcal: p.kcal, baseProtein: p.protein, baseCarbs: p.carbs, baseFat: p.fat
+                    });
+                    render();
+                    showToast(`Dodano: ${p.name}`);
+                  } else {
+                    showToast('Nie znaleziono produktu — dodaj manualnie');
+                  }
+                }
+              });
+            });
+
+            body.querySelectorAll('[data-ing-g]').forEach(inp => {
+              inp.addEventListener('change', () => {
+                const it = ingredients[Number(inp.dataset.ingG)];
+                const g = Math.max(0, parseNum(inp.value, 0));
+                const r = it.baseGrams > 0 ? g / it.baseGrams : 0;
+                it.grams = g;
+                it.kcal = it.baseKcal * r;
+                it.protein = it.baseProtein * r;
+                it.carbs = it.baseCarbs * r;
+                it.fat = it.baseFat * r;
+                render();
+              });
+            });
+            body.querySelectorAll('[data-ing-del]').forEach(btn => {
+              btn.addEventListener('click', () => {
+                ingredients.splice(Number(btn.dataset.ingDel), 1);
+                render();
+              });
+            });
+
+            body.querySelector('#deSave').addEventListener('click', async () => {
+              const cleanName = name.trim();
+              if (!cleanName) return showToast('Podaj nazwę dania');
+              if (ingredients.length === 0) return showToast('Dodaj przynajmniej jeden składnik');
+              const tot = getTotals();
+              const data = {
+                name: cleanName,
+                barcode: '',
+                baseGrams: Math.max(1, tot.grams),
+                kcal: tot.kcal,
+                protein: tot.protein,
+                carbs: tot.carbs,
+                fat: tot.fat,
+                isDish: true,
+                ingredients
+              };
+              if (existing) Object.assign(existing, data);
+              else state.foods.unshift({ id: uid('food'), ...data });
+              await saveState();
+              closeModal();
+              renderDietTab();
+              showToast(existing ? 'Zaktualizowano danie' : 'Zapisano danie w bazie');
+            });
+          };
+          render();
+        });
+      }
+
+      
       function openEditMealEntryModal(mealId, entryId) {
         const day = ensureDietDay(selectedDate);
         const entry = (day[mealId] || []).find(it => String(it.id) === String(entryId));
@@ -3714,7 +3918,7 @@
         updateStickyDietBar();
       }
 
-      function renderDietTab() {
+function renderDietTab() {
         document.querySelectorAll('#tab-diet .segmented .seg-btn').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.sub === dietSub);
         });
@@ -3794,15 +3998,16 @@
                 <button class="seg-btn ${!foodFilterOnlyBarcode ? 'active' : ''}" data-action="set-food-filter" data-filter="all">Wszystkie (${state.foods.length})</button>
                 <button class="seg-btn ${foodFilterOnlyBarcode ? 'active' : ''}" data-action="set-food-filter" data-filter="barcode">Z kodem (${state.foods.filter(f => Boolean(f.barcode)).length})</button>
               </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <button class="btn btn-primary" data-action="open-food-editor">+ Nowy produkt</button>
-                <button class="btn btn-secondary" data-action="open-scanner-repo">Skanuj do bazy</button>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+                <button class="btn btn-sm btn-primary" data-action="open-food-editor">+ Produkt</button>
+                <button class="btn btn-sm btn-green" data-action="open-dish-editor">+ Danie</button>
+                <button class="btn btn-sm btn-secondary" data-action="open-scanner-repo">Skanuj</button>
               </div>
             </div>
             ${state.foods.length === 0
               ? `<div class="card empty-state">
                   <div style="font-weight:700;color:var(--text);">Baza posiłków jest pusta</div>
-                  <div class="card-sub">Dodaj produkt ręcznie albo zeskanuj kod kreskowy.</div>
+                  <div class="card-sub">Dodaj produkt, danie albo zeskanuj kod kreskowy.</div>
                 </div>`
               : filtered.length === 0
                 ? `<div class="card empty-state"><div>Brak produktów pasujących do filtra.</div></div>`
@@ -3812,6 +4017,7 @@
                         <div class="db-item-main">
                           <div class="db-item-title">
                             <span>${esc(f.name)}</span>
+                            ${f.isDish ? `<span class="badge badge-accent">Danie (${(f.ingredients || []).length})</span>` : ''}
                             ${f.barcode ? `<span class="badge badge-barcode">${esc(f.barcode)}</span>` : ''}
                           </div>
                           <div class="db-item-sub">${fmtNum(f.baseGrams)}g • ${fmtInt(f.kcal)} kcal • B ${fmtNum(f.protein)} / W ${fmtNum(f.carbs)} / T ${fmtNum(f.fat)}</div>
@@ -4298,7 +4504,16 @@
           });
           return;
         }
-        if (action === 'open-food-editor') { openFoodEditorModal(btn.dataset.foodId || null); return; }
+        if (action === 'open-dish-editor') {
+          openDishEditorModal(btn.dataset.dishId || null);
+          return;
+        }
+        if (action === 'open-food-editor') {
+          const f = btn.dataset.foodId ? state.foods.find(x => String(x.id) === String(btn.dataset.foodId)) : null;
+          if (f && f.isDish) openDishEditorModal(f.id);
+          else openFoodEditorModal(btn.dataset.foodId || null);
+          return;
+        }
         if (action === 'delete-food-db') {
           const id = String(btn.dataset.foodId);
           const f = state.foods.find(x => String(x.id) === id);
