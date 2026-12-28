@@ -2625,11 +2625,30 @@
         if (isSecure && hasMedia) startCamera();
       }
 
-      function openBarcodeScannerModal({ mode = 'meal', defaultMealId = 'breakfast', excludeFoodId = null, onRepoScanned = null } = {}) {
+      function openBarcodeScannerModal({ mode = 'meal', defaultMealId = 'breakfast', excludeFoodId = null, onRepoScanned = null, onCancel = null } = {}) {
         const title = mode === 'repo' ? 'Skanuj kod do bazy' : 'Skanuj kod kreskowy';
         openModal(title, (body) => {
+          const renderBackBar = () => {
+            if (typeof onCancel !== 'function') return '';
+            return `<button type="button" class="btn btn-sm btn-secondary" id="scBackToDish" style="align-self:flex-start;">← Wróć do dania</button>`;
+          };
+          const bindBackBar = () => {
+            const backBtn = body.querySelector('#scBackToDish');
+            if (backBtn && typeof onCancel === 'function') {
+              backBtn.addEventListener('click', () => {
+                stopBarcodeScanner();
+                onCancel();
+              });
+            }
+          };
+
           const startScanView = (statusMessage = '') => {
             renderBarcodeScannerUI(body, { statusMessage, onCodeFound: (code) => handleScannedCode(code) });
+            const backHtml = renderBackBar();
+            if (backHtml) {
+              body.insertAdjacentHTML('afterbegin', backHtml);
+              bindBackBar();
+            }
           };
 
           const handleScannedCode = async (code) => {
@@ -2637,12 +2656,14 @@
             if (mode === 'repo') {
               if (localFood) {
                 body.innerHTML = `
+                  ${renderBackBar()}
                   <div class="warn-box">Kod <strong>${esc(code)}</strong> jest już przypisany do produktu: <strong>${esc(localFood.name)}</strong>.</div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                     <button class="btn btn-primary" id="btnEditDup">Edytuj istniejący</button>
                     <button class="btn btn-secondary" id="btnScanOther">Użyj innego kodu</button>
                   </div>
                 `;
+                bindBackBar();
                 body.querySelector('#btnEditDup').addEventListener('click', () => openFoodEditorModal(localFood.id));
                 body.querySelector('#btnScanOther').addEventListener('click', () => startScanView());
                 return;
@@ -3124,12 +3145,16 @@
         });
       }
 
-      function openDishEditorModal(dishId = null) {
+      function openDishEditorModal(dishId = null, draft = null) {
         const existing = dishId ? state.foods.find(f => String(f.id) === String(dishId)) : null;
-        let name = existing ? existing.name : '';
-        let ingredients = existing && Array.isArray(existing.ingredients)
-          ? existing.ingredients.map(i => ({ ...i }))
-          : [];
+        let name = draft && typeof draft.name === 'string'
+          ? draft.name
+          : (existing ? existing.name : '');
+        let ingredients = draft && Array.isArray(draft.ingredients)
+          ? draft.ingredients.map(i => ({ ...i }))
+          : (existing && Array.isArray(existing.ingredients)
+            ? existing.ingredients.map(i => ({ ...i }))
+            : []);
         let pickerMode = null; // null | 'db' | 'manual'
         let search = '';
 
@@ -3256,23 +3281,30 @@
             body.querySelector('#deAddDb').addEventListener('click', () => { pickerMode = 'db'; render(); });
             body.querySelector('#deAddMan').addEventListener('click', () => { pickerMode = 'manual'; render(); });
             body.querySelector('#deAddScan').addEventListener('click', () => {
+              const snapshot = { name, ingredients: ingredients.map(i => ({ ...i })) };
               openBarcodeScannerModal({
                 mode: 'repo',
+                onCancel: () => {
+                  openDishEditorModal(existing ? existing.id : null, snapshot);
+                },
                 onRepoScanned: ({ code, off }) => {
                   const local = findFoodByBarcode(code);
                   const p = local || (off && off.found ? off.product : null);
-                  openDishEditorModal(existing ? existing.id : null);
+                  const nextIngredients = [...snapshot.ingredients];
                   if (p) {
-                    ingredients.push({
+                    nextIngredients.push({
                       id: uid('ing'), name: p.name, grams: p.baseGrams || 100,
                       kcal: p.kcal, protein: p.protein, carbs: p.carbs, fat: p.fat,
                       baseGrams: p.baseGrams || 100, baseKcal: p.kcal, baseProtein: p.protein, baseCarbs: p.carbs, baseFat: p.fat
                     });
-                    render();
                     showToast(`Dodano: ${p.name}`);
                   } else {
-                    showToast('Nie znaleziono produktu — dodaj manualnie');
+                    showToast(`Nie znaleziono produktu (${code}) — dodaj manualnie`);
                   }
+                  openDishEditorModal(existing ? existing.id : null, {
+                    name: snapshot.name,
+                    ingredients: nextIngredients
+                  });
                 }
               });
             });
