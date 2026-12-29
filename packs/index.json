@@ -1,7 +1,22 @@
 [
   {
-    "name": "test",
-    "description": "test",
-    "file": "packs/test.json"
+    "name": "KFC PL",
+    "description": "Wartości odżywcze KFC Polska (23.11.2026) — wszystkie pozycje na porcję.",
+    "file": "packs/kfc-pl.json"
+  },
+  {
+    "name": "McDonald's PL",
+    "description": "Wartości odżywcze McDonald's Polska — wszystkie pozycje na porcję.",
+    "file": "packs/mcdonalds-pl.json"
+  },
+  {
+    "name": "Popeyes PL",
+    "description": "Wartości odżywcze Popeyes Polska — wszystkie pozycje na porcję.",
+    "file": "packs/popeyes-pl.json"
+  },
+  {
+    "name": "Taco Bell PL",
+    "description": "Wartości odżywcze Taco Bell Polska (15.11.2026) — wszystkie pozycje na porcję.",
+    "file": "packs/tacobell-pl.json"
   }
 ]
