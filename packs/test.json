@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Big Mac",
+    "baseGrams": 219,
+    "kcal": 503,
+    "protein": 26,
+    "carbs": 42,
+    "fat": 25,
+    "barcode": ""
+  },
+  {
+    "name": "Kurczak z ryżem (przepis)",
+    "baseGrams": 450,
+    "kcal": 560,
+    "protein": 48,
+    "carbs": 66,
+    "fat": 9,
+    "isDish": true,
+    "ingredients": [
+      { "name": "Pierś z kurczaka", "grams": 180, "kcal": 216, "protein": 41, "carbs": 0, "fat": 4.5 },
+      { "name": "Ryż basmati (suchy)", "grams": 70, "kcal": 245, "protein": 5.5, "carbs": 54, "fat": 0.7 },
+      { "name": "Oliwa", "grams": 4, "kcal": 36, "protein": 0, "carbs": 0, "fat": 4 }
+    ]
+  }
+]
