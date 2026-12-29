@@ -1241,6 +1241,34 @@
       padding: 6px 0 4px;
     }
 
+    .kcal-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .btn-calc-mini {
+      font-size: 11px;
+      font-weight: 700;
+      color: #93c5fd;
+      background: var(--accent-soft);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 6px;
+      padding: 2px 7px;
+      line-height: 1.3;
+    }
+
+    .macro-warn-inline {
+      grid-column: 1 / -1;
+      font-size: 12px;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -1472,6 +1500,44 @@
 
       function fmtInt(val) {
         return String(Math.round(Number(val) || 0));
+      }
+
+      function bindMacroKcalChecker(container, { kcalId, pId, cId, fId, warnId, btnId }) {
+        const kcalEl = container.querySelector(`#${kcalId}`);
+        const pEl = container.querySelector(`#${pId}`);
+        const cEl = container.querySelector(`#${cId}`);
+        const fEl = container.querySelector(`#${fId}`);
+        const warnEl = container.querySelector(`#${warnId}`);
+        const btnEl = container.querySelector(`#${btnId}`);
+        if (!kcalEl || !pEl || !cEl || !fEl || !warnEl || !btnEl) return;
+
+        const check = () => {
+          const kcal = parseNum(kcalEl.value, 0);
+          const p = parseNum(pEl.value, 0);
+          const c = parseNum(cEl.value, 0);
+          const f = parseNum(fEl.value, 0);
+          const calc = Math.round(p * 4 + c * 4 + f * 9);
+          const diff = Math.round(kcal - calc);
+
+          if ((p > 0 || c > 0 || f > 0 || kcal > 0) && Math.abs(diff) > 10) {
+            warnEl.textContent = `Makro sumuje się do ~${calc} kcal (różnica: ${diff > 0 ? '+' : ''}${diff} kcal).`;
+            warnEl.classList.remove('hidden');
+          } else {
+            warnEl.classList.add('hidden');
+          }
+        };
+
+        btnEl.addEventListener('click', () => {
+          const p = parseNum(pEl.value, 0);
+          const c = parseNum(cEl.value, 0);
+          const f = parseNum(fEl.value, 0);
+          const calc = Math.round(p * 4 + c * 4 + f * 9);
+          kcalEl.value = String(calc);
+          check();
+        });
+
+        [kcalEl, pEl, cEl, fEl].forEach(el => el.addEventListener('input', check));
+        check();
       }
 
       function esc(str) {
@@ -2625,12 +2691,12 @@
         if (isSecure && hasMedia) startCamera();
       }
 
-      function openBarcodeScannerModal({ mode = 'meal', defaultMealId = 'breakfast', excludeFoodId = null, onRepoScanned = null, onCancel = null } = {}) {
+      function openBarcodeScannerModal({ mode = 'meal', defaultMealId = 'breakfast', excludeFoodId = null, onRepoScanned = null, onCancel = null, backLabel = '← Wróć' } = {}) {
         const title = mode === 'repo' ? 'Skanuj kod do bazy' : 'Skanuj kod kreskowy';
         openModal(title, (body) => {
           const renderBackBar = () => {
             if (typeof onCancel !== 'function') return '';
-            return `<button type="button" class="btn btn-sm btn-secondary" id="scBackToDish" style="align-self:flex-start;">← Wróć do dania</button>`;
+            return `<button type="button" class="btn btn-sm btn-secondary" id="scBackToDish" style="align-self:flex-start;">${esc(backLabel)}</button>`;
           };
           const bindBackBar = () => {
             const backBtn = body.querySelector('#scBackToDish');
@@ -2876,7 +2942,12 @@
             `;
             body.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
               if (b.dataset.m === 'scan') {
-                openBarcodeScannerModal({ mode: 'meal', defaultMealId: meal.id });
+                openBarcodeScannerModal({
+                  mode: 'meal',
+                  defaultMealId: meal.id,
+                  backLabel: `← Wróć do: ${meal.label}`,
+                  onCancel: () => openAddMealModal(meal.id)
+                });
                 return;
               }
               mode = b.dataset.m;
@@ -2891,10 +2962,17 @@
                 <div class="form-grid">
                   <div class="field full"><label>Nazwa</label><input id="qfName" placeholder="np. Kanapka" /></div>
                   <div class="field"><label>Gramatura (g)</label><input id="qfGrams" inputmode="decimal" value="100" /></div>
-                  <div class="field"><label>Kalorie (kcal)</label><input id="qfKcal" inputmode="decimal" placeholder="0" /></div>
+                  <div class="field">
+                    <div class="kcal-label-row">
+                      <label>Kalorie (kcal)</label>
+                      <button type="button" class="btn-calc-mini" id="qfCalcBtn" title="Auto-sumuj z makro">Σ Auto</button>
+                    </div>
+                    <input id="qfKcal" inputmode="decimal" placeholder="0" />
+                  </div>
                   <div class="field"><label>Białko (g)</label><input id="qfP" inputmode="decimal" placeholder="0" /></div>
                   <div class="field"><label>Węglowodany (g)</label><input id="qfC" inputmode="decimal" placeholder="0" /></div>
                   <div class="field full"><label>Tłuszcze (g)</label><input id="qfF" inputmode="decimal" placeholder="0" /></div>
+                  <div class="macro-warn-inline hidden" id="qfMacroWarn"></div>
                 </div>
                 <label class="checkbox-row"><input type="checkbox" id="qfSaveDb" /><span>Zapisz też w bazie produktów</span></label>
                 <div class="field hidden" id="qfBarcodeWrap">
@@ -2903,6 +2981,7 @@
                 </div>
                 <button class="btn btn-green btn-block" id="qfAddBtn">Dodaj do posiłku</button>
               `;
+              bindMacroKcalChecker(box, { kcalId: 'qfKcal', pId: 'qfP', cId: 'qfC', fId: 'qfF', warnId: 'qfMacroWarn', btnId: 'qfCalcBtn' });
               const qfChk = box.querySelector('#qfSaveDb');
               const qfBw = box.querySelector('#qfBarcodeWrap');
               qfChk.addEventListener('change', () => qfBw.classList.toggle('hidden', !qfChk.checked));
@@ -3017,15 +3096,23 @@
                     </div>
                   </div>
                   <div class="field"><label>Gramatura bazowa (g)</label><input id="nfBase" inputmode="decimal" value="100" /></div>
-                  <div class="field"><label>Kalorie (kcal)</label><input id="nfKcal" inputmode="decimal" placeholder="0" /></div>
+                  <div class="field">
+                    <div class="kcal-label-row">
+                      <label>Kalorie (kcal)</label>
+                      <button type="button" class="btn-calc-mini" id="nfCalcBtn" title="Auto-sumuj z makro">Σ Auto</button>
+                    </div>
+                    <input id="nfKcal" inputmode="decimal" placeholder="0" />
+                  </div>
                   <div class="field"><label>Białko (g)</label><input id="nfP" inputmode="decimal" placeholder="0" /></div>
                   <div class="field"><label>Węglowodany (g)</label><input id="nfC" inputmode="decimal" placeholder="0" /></div>
                   <div class="field full"><label>Tłuszcze (g)</label><input id="nfF" inputmode="decimal" placeholder="0" /></div>
+                  <div class="macro-warn-inline hidden" id="nfMacroWarn"></div>
                 </div>
                 <label class="checkbox-row"><input type="checkbox" id="nfAddNow" checked /><span>Od razu dodaj do: ${esc(meal.label)}</span></label>
                 <div class="field" id="nfGWrap"><label>Ile gramów dodać teraz?</label><input id="nfG" inputmode="decimal" value="100" /></div>
                 <button class="btn btn-green btn-block" id="nfSave">Zapisz w bazie</button>
               `;
+              bindMacroKcalChecker(box, { kcalId: 'nfKcal', pId: 'nfP', cId: 'nfC', fId: 'nfF', warnId: 'nfMacroWarn', btnId: 'nfCalcBtn' });
               box.querySelector('#nfScanBtn').addEventListener('click', () => {
                 openBarcodeScannerModal({
                   mode: 'repo',
@@ -3077,70 +3164,58 @@
         });
       }
 
-      function openFoodEditorModal(foodId = null, prefill = null) {
-        const existing = foodId ? state.foods.find(f => String(f.id) === String(foodId)) : null;
-        const src = prefill || existing || { name: '', barcode: '', baseGrams: 100, kcal: 0, protein: 0, carbs: 0, fat: 0 };
+      function openEditMealEntryModal(mealId, entryId) {
+        const day = ensureDietDay(selectedDate);
+        const entry = (day[mealId] || []).find(it => String(it.id) === String(entryId));
+        if (!entry) return;
 
-        openModal(existing ? 'Edytuj produkt w bazie' : 'Nowy produkt w bazie', (body) => {
+        openModal('Edytuj wpis', (body) => {
           body.innerHTML = `
             <div class="form-grid">
-              <div class="field full"><label>Nazwa produktu / dania</label><input id="feName" value="${esc(src.name)}" placeholder="np. Pierś z kurczaka" /></div>
-              <div class="field full">
-                <label>Kod kreskowy (opcjonalnie)</label>
-                <div class="input-with-btn">
-                  <input id="feBarcode" inputmode="numeric" value="${esc(src.barcode || '')}" placeholder="np. 590..." />
-                  <button class="btn btn-sm btn-accent-soft" id="feScanBtn" style="white-space:nowrap;">Skanuj</button>
+              <div class="field full"><label>Nazwa</label><input id="emName" value="${esc(entry.name)}" /></div>
+              <div class="field"><label>Gramatura (g)</label><input id="emGrams" inputmode="decimal" value="${fmtNum(entry.grams)}" /></div>
+              <div class="field">
+                <div class="kcal-label-row">
+                  <label>Kalorie (kcal)</label>
+                  <button type="button" class="btn-calc-mini" id="emCalcBtn" title="Auto-sumuj z makro">Σ Auto</button>
                 </div>
+                <input id="emKcal" inputmode="decimal" value="${fmtNum(entry.kcal)}" />
               </div>
-              <div class="field"><label>Gramatura bazowa (g)</label><input id="feBase" inputmode="decimal" value="${fmtNum(src.baseGrams || 100)}" /></div>
-              <div class="field"><label>Kalorie (kcal)</label><input id="feKcal" inputmode="decimal" value="${fmtNum(src.kcal || 0)}" /></div>
-              <div class="field"><label>Białko (g)</label><input id="feP" inputmode="decimal" value="${fmtNum(src.protein || 0)}" /></div>
-              <div class="field"><label>Węglowodany (g)</label><input id="feC" inputmode="decimal" value="${fmtNum(src.carbs || 0)}" /></div>
-              <div class="field full"><label>Tłuszcze (g)</label><input id="feF" inputmode="decimal" value="${fmtNum(src.fat || 0)}" /></div>
+              <div class="field"><label>Białko (g)</label><input id="emP" inputmode="decimal" value="${fmtNum(entry.protein)}" /></div>
+              <div class="field"><label>Węglowodany (g)</label><input id="emC" inputmode="decimal" value="${fmtNum(entry.carbs)}" /></div>
+              <div class="field full"><label>Tłuszcze (g)</label><input id="emF" inputmode="decimal" value="${fmtNum(entry.fat)}" /></div>
+              <div class="macro-warn-inline hidden" id="emMacroWarn"></div>
             </div>
-            <button class="btn btn-green btn-block" id="feSaveBtn">Zapisz</button>
+            <button class="btn btn-green btn-block" id="emSaveBtn">Zapisz zmiany</button>
           `;
-
-          body.querySelector('#feScanBtn').addEventListener('click', () => {
-            const draft = {
-              name: body.querySelector('#feName').value,
-              baseGrams: parseNum(body.querySelector('#feBase').value, 100),
-              kcal: parseNum(body.querySelector('#feKcal').value, 0),
-              protein: parseNum(body.querySelector('#feP').value, 0),
-              carbs: parseNum(body.querySelector('#feC').value, 0),
-              fat: parseNum(body.querySelector('#feF').value, 0)
-            };
-            openBarcodeScannerModal({
-              mode: 'repo',
-              excludeFoodId: existing ? existing.id : null,
-              onRepoScanned: ({ code, off }) => {
-                const next = off && off.found ? off.product : { ...draft, barcode: code };
-                openFoodEditorModal(existing ? existing.id : null, next);
-              }
-            });
+          bindMacroKcalChecker(body, { kcalId: 'emKcal', pId: 'emP', cId: 'emC', fId: 'emF', warnId: 'emMacroWarn', btnId: 'emCalcBtn' });
+          const baseG = entry.baseGrams || entry.grams || 100;
+          const bK = entry.baseKcal !== undefined ? entry.baseKcal : entry.kcal;
+          const bP = entry.baseProtein !== undefined ? entry.baseProtein : entry.protein;
+          const bC = entry.baseCarbs !== undefined ? entry.baseCarbs : entry.carbs;
+          const bF = entry.baseFat !== undefined ? entry.baseFat : entry.fat;
+          body.querySelector('#emGrams').addEventListener('input', () => {
+            if (!entry.foodId && entry.baseGrams === undefined) return;
+            const g = Math.max(0, parseNum(body.querySelector('#emGrams').value, 0));
+            const r = baseG > 0 ? g / baseG : 0;
+            body.querySelector('#emKcal').value = fmtNum(bK * r);
+            body.querySelector('#emP').value = fmtNum(bP * r);
+            body.querySelector('#emC').value = fmtNum(bC * r);
+            body.querySelector('#emF').value = fmtNum(bF * r);
           });
-
-          body.querySelector('#feSaveBtn').addEventListener('click', async () => {
-            const name = body.querySelector('#feName').value.trim();
-            if (!name) return showToast('Podaj nazwę produktu');
-            const barcode = normalizeBarcode(body.querySelector('#feBarcode').value);
-            const dup = findFoodByBarcode(barcode, existing ? existing.id : null);
-            if (dup) return showToast(`Ten kod już istnieje (${dup.name})`);
-
-            const data = {
-              name, barcode,
-              baseGrams: Math.max(1, parseNum(body.querySelector('#feBase').value, 100)),
-              kcal: Math.max(0, parseNum(body.querySelector('#feKcal').value, 0)),
-              protein: Math.max(0, parseNum(body.querySelector('#feP').value, 0)),
-              carbs: Math.max(0, parseNum(body.querySelector('#feC').value, 0)),
-              fat: Math.max(0, parseNum(body.querySelector('#feF').value, 0))
-            };
-            if (existing) Object.assign(existing, data);
-            else state.foods.unshift({ id: uid('food'), ...data });
+          body.querySelector('#emSaveBtn').addEventListener('click', async () => {
+            const name = body.querySelector('#emName').value.trim();
+            if (!name) return showToast('Podaj nazwę');
+            entry.name = name;
+            entry.grams = Math.max(0, parseNum(body.querySelector('#emGrams').value, 0));
+            entry.kcal = Math.max(0, parseNum(body.querySelector('#emKcal').value, 0));
+            entry.protein = Math.max(0, parseNum(body.querySelector('#emP').value, 0));
+            entry.carbs = Math.max(0, parseNum(body.querySelector('#emC').value, 0));
+            entry.fat = Math.max(0, parseNum(body.querySelector('#emF').value, 0));
             await saveState();
             closeModal();
             renderDietTab();
-            showToast(existing ? 'Zaktualizowano produkt' : 'Dodano do bazy');
+            showToast('Zapisano zmiany');
           });
         });
       }
@@ -3358,50 +3433,78 @@
       }
 
       
-      function openEditMealEntryModal(mealId, entryId) {
-        const day = ensureDietDay(selectedDate);
-        const entry = (day[mealId] || []).find(it => String(it.id) === String(entryId));
-        if (!entry) return;
+      function openFoodEditorModal(foodId = null, prefill = null) {
+        const existing = foodId ? state.foods.find(f => String(f.id) === String(foodId)) : null;
+        const src = prefill || existing || { name: '', barcode: '', baseGrams: 100, kcal: 0, protein: 0, carbs: 0, fat: 0 };
 
-        openModal('Edytuj wpis', (body) => {
+        openModal(existing ? 'Edytuj produkt w bazie' : 'Nowy produkt w bazie', (body) => {
           body.innerHTML = `
             <div class="form-grid">
-              <div class="field full"><label>Nazwa</label><input id="emName" value="${esc(entry.name)}" /></div>
-              <div class="field"><label>Gramatura (g)</label><input id="emGrams" inputmode="decimal" value="${fmtNum(entry.grams)}" /></div>
-              <div class="field"><label>Kalorie (kcal)</label><input id="emKcal" inputmode="decimal" value="${fmtNum(entry.kcal)}" /></div>
-              <div class="field"><label>Białko (g)</label><input id="emP" inputmode="decimal" value="${fmtNum(entry.protein)}" /></div>
-              <div class="field"><label>Węglowodany (g)</label><input id="emC" inputmode="decimal" value="${fmtNum(entry.carbs)}" /></div>
-              <div class="field full"><label>Tłuszcze (g)</label><input id="emF" inputmode="decimal" value="${fmtNum(entry.fat)}" /></div>
+              <div class="field full"><label>Nazwa produktu / dania</label><input id="feName" value="${esc(src.name)}" placeholder="np. Pierś z kurczaka" /></div>
+              <div class="field full">
+                <label>Kod kreskowy (opcjonalnie)</label>
+                <div class="input-with-btn">
+                  <input id="feBarcode" inputmode="numeric" value="${esc(src.barcode || '')}" placeholder="np. 590..." />
+                  <button class="btn btn-sm btn-accent-soft" id="feScanBtn" style="white-space:nowrap;">Skanuj</button>
+                </div>
+              </div>
+              <div class="field"><label>Gramatura bazowa (g)</label><input id="feBase" inputmode="decimal" value="${fmtNum(src.baseGrams || 100)}" /></div>
+              <div class="field">
+                <div class="kcal-label-row">
+                  <label>Kalorie (kcal)</label>
+                  <button type="button" class="btn-calc-mini" id="feCalcBtn" title="Auto-sumuj z makro">Σ Auto</button>
+                </div>
+                <input id="feKcal" inputmode="decimal" value="${fmtNum(src.kcal || 0)}" />
+              </div>
+              <div class="field"><label>Białko (g)</label><input id="feP" inputmode="decimal" value="${fmtNum(src.protein || 0)}" /></div>
+              <div class="field"><label>Węglowodany (g)</label><input id="feC" inputmode="decimal" value="${fmtNum(src.carbs || 0)}" /></div>
+              <div class="field full"><label>Tłuszcze (g)</label><input id="feF" inputmode="decimal" value="${fmtNum(src.fat || 0)}" /></div>
+              <div class="macro-warn-inline hidden" id="feMacroWarn"></div>
             </div>
-            <button class="btn btn-green btn-block" id="emSaveBtn">Zapisz zmiany</button>
+            <button class="btn btn-green btn-block" id="feSaveBtn">Zapisz</button>
           `;
-          const baseG = entry.baseGrams || entry.grams || 100;
-          const bK = entry.baseKcal !== undefined ? entry.baseKcal : entry.kcal;
-          const bP = entry.baseProtein !== undefined ? entry.baseProtein : entry.protein;
-          const bC = entry.baseCarbs !== undefined ? entry.baseCarbs : entry.carbs;
-          const bF = entry.baseFat !== undefined ? entry.baseFat : entry.fat;
-          body.querySelector('#emGrams').addEventListener('input', () => {
-            if (!entry.foodId && entry.baseGrams === undefined) return;
-            const g = Math.max(0, parseNum(body.querySelector('#emGrams').value, 0));
-            const r = baseG > 0 ? g / baseG : 0;
-            body.querySelector('#emKcal').value = fmtNum(bK * r);
-            body.querySelector('#emP').value = fmtNum(bP * r);
-            body.querySelector('#emC').value = fmtNum(bC * r);
-            body.querySelector('#emF').value = fmtNum(bF * r);
+          bindMacroKcalChecker(body, { kcalId: 'feKcal', pId: 'feP', cId: 'feC', fId: 'feF', warnId: 'feMacroWarn', btnId: 'feCalcBtn' });
+
+          body.querySelector('#feScanBtn').addEventListener('click', () => {
+            const draft = {
+              name: body.querySelector('#feName').value,
+              baseGrams: parseNum(body.querySelector('#feBase').value, 100),
+              kcal: parseNum(body.querySelector('#feKcal').value, 0),
+              protein: parseNum(body.querySelector('#feP').value, 0),
+              carbs: parseNum(body.querySelector('#feC').value, 0),
+              fat: parseNum(body.querySelector('#feF').value, 0)
+            };
+            openBarcodeScannerModal({
+              mode: 'repo',
+              excludeFoodId: existing ? existing.id : null,
+              onRepoScanned: ({ code, off }) => {
+                const next = off && off.found ? off.product : { ...draft, barcode: code };
+                openFoodEditorModal(existing ? existing.id : null, next);
+              }
+            });
           });
-          body.querySelector('#emSaveBtn').addEventListener('click', async () => {
-            const name = body.querySelector('#emName').value.trim();
-            if (!name) return showToast('Podaj nazwę');
-            entry.name = name;
-            entry.grams = Math.max(0, parseNum(body.querySelector('#emGrams').value, 0));
-            entry.kcal = Math.max(0, parseNum(body.querySelector('#emKcal').value, 0));
-            entry.protein = Math.max(0, parseNum(body.querySelector('#emP').value, 0));
-            entry.carbs = Math.max(0, parseNum(body.querySelector('#emC').value, 0));
-            entry.fat = Math.max(0, parseNum(body.querySelector('#emF').value, 0));
+
+          body.querySelector('#feSaveBtn').addEventListener('click', async () => {
+            const name = body.querySelector('#feName').value.trim();
+            if (!name) return showToast('Podaj nazwę produktu');
+            const barcode = normalizeBarcode(body.querySelector('#feBarcode').value);
+            const dup = findFoodByBarcode(barcode, existing ? existing.id : null);
+            if (dup) return showToast(`Ten kod już istnieje (${dup.name})`);
+
+            const data = {
+              name, barcode,
+              baseGrams: Math.max(1, parseNum(body.querySelector('#feBase').value, 100)),
+              kcal: Math.max(0, parseNum(body.querySelector('#feKcal').value, 0)),
+              protein: Math.max(0, parseNum(body.querySelector('#feP').value, 0)),
+              carbs: Math.max(0, parseNum(body.querySelector('#feC').value, 0)),
+              fat: Math.max(0, parseNum(body.querySelector('#feF').value, 0))
+            };
+            if (existing) Object.assign(existing, data);
+            else state.foods.unshift({ id: uid('food'), ...data });
             await saveState();
             closeModal();
             renderDietTab();
-            showToast('Zapisano zmiany');
+            showToast(existing ? 'Zaktualizowano produkt' : 'Dodano do bazy');
           });
         });
       }
@@ -4384,6 +4487,146 @@ function renderDietTab() {
         `;
       }
 
+      function normalizePackItem(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const name = String(raw.name || '').trim();
+        if (!name) return null;
+        return {
+          id: uid('food'),
+          name,
+          barcode: normalizeBarcode(raw.barcode || ''),
+          baseGrams: Math.max(1, parseNum(raw.baseGrams, 100)),
+          kcal: Math.max(0, parseNum(raw.kcal, 0)),
+          protein: Math.max(0, parseNum(raw.protein, 0)),
+          carbs: Math.max(0, parseNum(raw.carbs, 0)),
+          fat: Math.max(0, parseNum(raw.fat, 0)),
+          isDish: Boolean(raw.isDish),
+          ingredients: Array.isArray(raw.ingredients) ? raw.ingredients : []
+        };
+      }
+
+      async function mergeFoodPack(items) {
+        const existingNames = new Set(state.foods.map(f => f.name.trim().toLowerCase()));
+        const existingBarcodes = new Set(state.foods.map(f => normalizeBarcode(f.barcode)).filter(Boolean));
+        let added = 0;
+        let skipped = 0;
+
+        for (const raw of items) {
+          const item = normalizePackItem(raw);
+          if (!item) { skipped++; continue; }
+          const nameKey = item.name.toLowerCase();
+          if ((item.barcode && existingBarcodes.has(item.barcode)) || existingNames.has(nameKey)) {
+            skipped++;
+            continue;
+          }
+          state.foods.push(item);
+          existingNames.add(nameKey);
+          if (item.barcode) existingBarcodes.add(item.barcode);
+          added++;
+        }
+
+        if (added > 0) {
+          await saveState();
+          renderDietTab();
+          renderSettingsTab();
+        }
+        return { added, skipped };
+      }
+
+      function parsePackCsv(text) {
+        const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (!lines.length) return [];
+        const delim = lines[0].includes(';') ? ';' : ',';
+        const rows = lines.map(l => l.split(delim).map(v => v.trim().replace(/^"|"$/g, '')));
+        const firstLower = rows[0][0].toLowerCase();
+        const startIdx = (firstLower === 'name' || firstLower === 'nazwa') ? 1 : 0;
+
+        return rows.slice(startIdx).map(cols => ({
+          name: cols[0],
+          baseGrams: cols[1] || 100,
+          kcal: cols[2] || 0,
+          protein: cols[3] || 0,
+          carbs: cols[4] || 0,
+          fat: cols[5] || 0,
+          barcode: cols[6] || ''
+        }));
+      }
+
+      function openPacksModal() {
+        openModal('Pakiety produktów (GitHub)', (body) => {
+          body.innerHTML = `
+            <div class="info-box">Pakiety są <strong>dopisywane</strong> do Twojej bazy bez nadpisywania istniejących produktów (pomijane są duplikaty po nazwie lub kodzie).</div>
+            <div id="packsList" class="db-list"><div class="empty-inline">Ładuję listę pakietów z repozytorium...</div></div>
+            <div class="field">
+              <label>Lub wklej JSON / CSV ręcznie</label>
+              <textarea id="packRawInput" rows="4" placeholder="nazwa;gramy;kcal;białko;węgle;tłuszcze
+Big Mac;219;503;26;42;25"></textarea>
+            </div>
+            <button class="btn btn-green btn-block" id="packImportRawBtn">Dodaj wklejony pakiet</button>
+          `;
+
+          const listEl = body.querySelector('#packsList');
+          fetch('./packs/index.json', { cache: 'no-store' })
+            .then(r => {
+              if (!r.ok) throw new Error('no index');
+              return r.json();
+            })
+            .then(packs => {
+              if (!Array.isArray(packs) || packs.length === 0) {
+                listEl.innerHTML = `<div class="empty-inline">Brak pakietów w <code>packs/index.json</code>.</div>`;
+                return;
+              }
+              listEl.innerHTML = packs.map(p => `
+                <div class="db-item">
+                  <div class="db-item-main">
+                    <div class="db-item-title">${esc(p.name)}</div>
+                    <div class="db-item-sub">${esc(p.description || p.file)}</div>
+                  </div>
+                  <button class="btn btn-sm btn-primary" data-load-pack="${esc(p.file)}">Dodaj</button>
+                </div>
+              `).join('');
+
+              listEl.querySelectorAll('[data-load-pack]').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                  const file = btn.dataset.loadPack;
+                  btn.disabled = true;
+                  btn.textContent = '...';
+                  try {
+                    const res = await fetch(`./${file}`, { cache: 'no-store' });
+                    if (!res.ok) throw new Error('fetch failed');
+                    const data = file.endsWith('.csv') ? parsePackCsv(await res.text()) : await res.json();
+                    const { added, skipped } = await mergeFoodPack(Array.isArray(data) ? data : []);
+                    showToast(`Dodano: ${added}, pominięto duplikatów: ${skipped}`);
+                    btn.textContent = 'Dodano';
+                  } catch (_) {
+                    showToast('Nie udało się pobrać pakietu');
+                    btn.disabled = false;
+                    btn.textContent = 'Dodaj';
+                  }
+                });
+              });
+            })
+            .catch(() => {
+              listEl.innerHTML = `<div class="empty-inline">Nie znaleziono <code>packs/index.json</code> w repozytorium.</div>`;
+            });
+
+          body.querySelector('#packImportRawBtn').addEventListener('click', async () => {
+            const raw = body.querySelector('#packRawInput').value.trim();
+            if (!raw) return showToast('Wklej dane JSON lub CSV');
+            try {
+              const items = raw.startsWith('[') || raw.startsWith('{')
+                ? (Array.isArray(JSON.parse(raw)) ? JSON.parse(raw) : [JSON.parse(raw)])
+                : parsePackCsv(raw);
+              const { added, skipped } = await mergeFoodPack(items);
+              showToast(`Dodano: ${added}, pominięto duplikatów: ${skipped}`);
+              if (added > 0) closeModal();
+            } catch (_) {
+              showToast('Błędny format JSON lub CSV');
+            }
+          });
+        });
+      }
+    
       function renderSettingsTab() {
         const container = document.getElementById('settingsContent');
         if (!container) return;
@@ -4418,6 +4661,14 @@ function renderDietTab() {
               <div class="stat-tile"><div class="stat-val">${workoutDaysCount}</div><div class="stat-lbl">Dni treningowych</div></div>
             </div>
             <div class="card-sub" style="text-align:center;">Magazyn: <strong>${esc(storageLabel)}</strong></div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <h2 class="card-title">Pakiety produktów</h2>
+              <div class="card-sub">Masowe dodawanie dań (np. menu sieci restauracji) z GitHuba lub wklejonego CSV/JSON bez nadpisywania bazy.</div>
+            </div>
+            <button class="btn btn-primary btn-block" data-action="open-packs-modal">Przeglądaj / Dodaj pakiet</button>
           </div>
 
           <div class="card" style="display:flex;flex-direction:column;gap:10px;">
@@ -4753,6 +5004,8 @@ function renderDietTab() {
           showToast('Zapisano cele');
           return;
         }
+
+        if (action === 'open-packs-modal') { openPacksModal(); return; }
 
         if (action === 'export-json') {
           const payload = { ...state, app: APP_NAME, exportedAt: new Date().toISOString() };
